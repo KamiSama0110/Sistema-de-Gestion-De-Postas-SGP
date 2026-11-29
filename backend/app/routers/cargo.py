@@ -4,6 +4,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import get_db
 from app.core.security import require_admin
 from app.core.types import IdPath
+from app.models.enums import AmbitoCargoEnum
 from app.models.usuario import Usuario
 from app.schemas.cargo import (
     CargoCambiarEstado,
@@ -24,10 +25,11 @@ async def listar_cargos(
     page: int = Query(1, ge=1),
     size: int = Query(10, ge=1, le=100),
     buscar: Optional[str] = Query(None, max_length=100),
+    ambito: Optional[AmbitoCargoEnum] = None,
     db: AsyncSession = Depends(get_db),
     _: Usuario = Depends(require_admin),
 ):
-    return await cargo_service.listar_cargos(db, solo_activos, page, size, buscar)
+    return await cargo_service.listar_cargos(db, solo_activos, page, size, buscar, ambito)
 
 
 @router.post("", response_model=CargoResponse, status_code=201)

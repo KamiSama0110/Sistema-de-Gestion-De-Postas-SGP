@@ -342,13 +342,15 @@
             </v-row>
             <v-row dense>
               <v-col cols="12" sm="6">
-                <v-text-field
-                  v-model="form.cargo"
+                <v-select
+                  v-model="form.cargo_id"
                   label="Cargo *"
+                  :items="cargosList"
+                  item-title="nombre"
+                  item-value="id"
                   variant="outlined"
                   density="default"
-                  :error-messages="errores.cargo"
-                  maxlength="100"
+                  :error-messages="errores.cargo_id"
                   class="mb-1"
                 />
               </v-col>
@@ -538,6 +540,7 @@
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useDisplay } from 'vuetify'
 import { cuadroApi } from '../api/cuadro'
+import { cargoApi } from '../api/cargo'
 import { extractFieldErrors, normalizeApiError } from '../utils/error'
 import { soloDigitos } from '../utils/formatters'
 import { useToast } from '../composables/useToast'
@@ -547,6 +550,7 @@ const toast = useToast()
 const { mobile, xs } = useDisplay()
 
 const cuadros = ref([])
+const cargosList = ref([])
 const cargando = ref(true)
 const total = ref(0)
 const pagina = ref(1)
@@ -596,7 +600,7 @@ const formValido = computed(() => {
     f.nombre.trim().length > 0
     && f.apellidos.trim().length > 0
     && /^\d{11}$/.test(f.ci.trim())
-    && f.cargo.trim().length > 0
+    && !!f.cargo_id
     && f.area.trim().length > 0
     && !!f.sexo
   )
@@ -612,7 +616,7 @@ function emptyForm() {
     nombre: '',
     apellidos: '',
     ci: '',
-    cargo: '',
+    cargo_id: null,
     area: '',
     telefono: '',
     sexo: null,
@@ -633,6 +637,15 @@ const onBuscar = debounce(() => {
   pagina.value = 1
   cargarCuadros()
 }, 300)
+
+async function cargarCargos() {
+  try {
+    const res = await cargoApi.listar(true, 1, 100, null, 'cuadro')
+    cargosList.value = res.data.items || []
+  } catch (e) {
+    toast.error(normalizeApiError(e, 'Error al cargar los cargos'))
+  }
+}
 
 async function cargarCuadros() {
   const primeraCarga = cuadros.value.length === 0
@@ -676,7 +689,7 @@ function abrirEditar(cuadro) {
     nombre: cuadro.nombre,
     apellidos: cuadro.apellidos,
     ci: cuadro.ci || '',
-    cargo: cuadro.cargo,
+    cargo_id: cuadro.cargo_id ?? cargosList.value.find((c) => c.nombre === cuadro.cargo)?.id ?? null,
     area: cuadro.area,
     telefono: cuadro.telefono || '',
     sexo: cuadro.sexo,
@@ -725,7 +738,7 @@ function validar() {
     if (f.sexo === 'masculino' && septimo % 2 !== 0) e.ci = 'El séptimo dígito del CI debe ser par para masculino'
     if (f.sexo === 'femenino' && septimo % 2 === 0) e.ci = 'El séptimo dígito del CI debe ser impar para femenino'
   }
-  if (!f.cargo.trim()) e.cargo = 'El cargo es requerido'
+  if (!f.cargo_id) e.cargo_id = 'El cargo es requerido'
   if (!f.area.trim()) e.area = 'El área es requerida'
   if (!f.sexo) e.sexo = 'El sexo es requerido'
   errores.value = e
@@ -740,7 +753,7 @@ async function guardar() {
       nombre: form.value.nombre.trim(),
       apellidos: form.value.apellidos.trim(),
       ci: form.value.ci.trim(),
-      cargo: form.value.cargo.trim(),
+      cargo_id: form.value.cargo_id,
       area: form.value.area.trim(),
       sexo: form.value.sexo,
       sin_guardia_vie_dom: form.value.sin_guardia_vie_dom,
@@ -933,7 +946,10 @@ watch(filtroActivo, () => { pagina.value = 1; cargarCuadros() })
 watch(filtroVieDom, () => { pagina.value = 1; cargarCuadros() })
 watch(mobile, () => { pagina.value = 1; cargarCuadros() })
 
-onMounted(cargarCuadros)
+onMounted(() => {
+  cargarCuadros()
+  cargarCargos()
+})
 </script>
 
 <style scoped>

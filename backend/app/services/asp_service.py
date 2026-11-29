@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.models.asp import ASP
-from app.models.enums import EstadoASPEnum, EstadoGuardiaEnum
+from app.models.enums import AmbitoCargoEnum, EstadoASPEnum, EstadoGuardiaEnum
 from app.models.guardia import Guardia
 from app.models.posta import Posta, TurnoPosta
 from app.schemas.asp import ASPCambiarEstado, ASPCreate, ASPUpdate
@@ -96,7 +96,13 @@ async def crear_asp(db: AsyncSession, datos: ASPCreate) -> ASP:
     from app.models.cargo import Cargo
 
     cargo_result = await db.execute(
-        select(Cargo).where(Cargo.id == datos.cargo_id, Cargo.activo == True)
+        select(Cargo).where(
+            Cargo.id == datos.cargo_id,
+            Cargo.activo == True,
+            Cargo.ambito.in_(
+                (AmbitoCargoEnum.asp.value, AmbitoCargoEnum.ambos.value)
+            ),
+        )
     )
     if not cargo_result.scalar_one_or_none():
         raise HTTPException(

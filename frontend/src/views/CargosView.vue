@@ -56,12 +56,7 @@
         @click:close="avisoAfectados = null"
       >
         Se desactivó «{{ avisoAfectados.nombre }}».
-        {{
-          avisoAfectados.cantidad === 1
-            ? '1 ASP activo sigue asignado'
-            : `${avisoAfectados.cantidad} ASP activos siguen asignados`
-        }}
-        a este cargo.
+        {{ textoAfectados(avisoAfectados) }} a este cargo.
       </v-alert>
 
       <div aria-live="polite">
@@ -84,6 +79,7 @@
                 <div>
                   <div class="text-body-1 font-weight-medium">{{ cargo.nombre }}</div>
                   <div v-if="cargo.descripcion" class="text-body-2 text-medium-emphasis">{{ cargo.descripcion }}</div>
+                  <div class="text-caption text-medium-emphasis">Ámbito: {{ etiquetaAmbito(cargo.ambito) }}</div>
                 </div>
               </div>
               <v-chip :color="cargo.activo ? 'success' : 'grey'" variant="elevated" size="x-small" label class="font-weight-bold">
@@ -115,6 +111,7 @@
             <tr>
               <th class="text-body-1 font-weight-bold text-medium-emphasis">Nombre</th>
               <th class="text-body-1 font-weight-bold text-medium-emphasis">Descripción</th>
+              <th class="text-body-1 font-weight-bold text-medium-emphasis">Ámbito</th>
               <th class="text-body-1 font-weight-bold text-medium-emphasis">Estado</th>
               <th class="text-body-1 font-weight-bold text-medium-emphasis text-right">Acciones</th>
             </tr>
@@ -123,6 +120,7 @@
             <tr v-for="cargo in cargos" :key="cargo.id">
               <td class="font-weight-medium text-body-1">{{ cargo.nombre }}</td>
               <td class="text-medium-emphasis text-body-1">{{ cargo.descripcion || '—' }}</td>
+              <td class="text-body-2">{{ etiquetaAmbito(cargo.ambito) }}</td>
               <td>
                 <v-chip
                   :color="cargo.activo ? 'success' : 'grey'"
@@ -240,6 +238,16 @@
               auto-grow
               class="mb-2"
             />
+            <v-select
+              v-model="form.ambito"
+              label="Ámbito *"
+              :items="ambitosCargo"
+              item-title="label"
+              item-value="value"
+              variant="outlined"
+              density="default"
+              class="mb-2"
+            />
           </v-form>
         </v-card-text>
         <v-card-actions class="pa-5 pt-0">
@@ -288,10 +296,35 @@ const buscar = ref('')
 const avisoAfectados = ref(null)
 const estadoEnCurso = ref(new Set())
 
+const ambitosCargo = [
+  { label: 'ASP', value: 'asp' },
+  { label: 'Cuadros', value: 'cuadro' },
+  { label: 'Ambos', value: 'ambos' },
+]
+
+function etiquetaAmbito(ambito) {
+  return ambitosCargo.find((a) => a.value === ambito)?.label || 'Ambos'
+}
+
+function textoAfectados(aviso) {
+  const partes = []
+  if (aviso.asp > 0) {
+    partes.push(aviso.asp === 1
+      ? '1 ASP activo sigue asignado'
+      : `${aviso.asp} ASP activos siguen asignados`)
+  }
+  if (aviso.cuadros > 0) {
+    partes.push(aviso.cuadros === 1
+      ? '1 cuadro activo sigue asignado'
+      : `${aviso.cuadros} cuadros activos siguen asignados`)
+  }
+  return partes.join(' y ')
+}
+
 const dialogAbierto = ref(false)
 const editando = ref(null)
 const guardando = ref(false)
-const form = ref({ nombre: '', descripcion: '' })
+const form = ref({ nombre: '', descripcion: '', ambito: 'ambos' })
 const errores = ref({})
 const tituloDialog = ref('Nuevo Cargo')
 
@@ -326,7 +359,7 @@ function cambiarPagina(delta) {
 
 function abrirCrear() {
   editando.value = null
-  form.value = { nombre: '', descripcion: '' }
+  form.value = { nombre: '', descripcion: '', ambito: 'ambos' }
   errores.value = {}
   tituloDialog.value = 'Nuevo Cargo'
   dialogAbierto.value = true
@@ -334,7 +367,11 @@ function abrirCrear() {
 
 function abrirEditar(cargo) {
   editando.value = cargo
-  form.value = { nombre: cargo.nombre, descripcion: cargo.descripcion || '' }
+  form.value = {
+    nombre: cargo.nombre,
+    descripcion: cargo.descripcion || '',
+    ambito: cargo.ambito || 'ambos',
+  }
   errores.value = {}
   tituloDialog.value = 'Editar Cargo'
   dialogAbierto.value = true
@@ -357,7 +394,10 @@ async function guardar() {
   if (!validar()) return
   guardando.value = true
   try {
-    const payload = { nombre: form.value.nombre.trim() }
+    const payload = {
+      nombre: form.value.nombre.trim(),
+      ambito: form.value.ambito,
+    }
     if (form.value.descripcion.trim()) payload.descripcion = form.value.descripcion.trim()
 
     if (editando.value) {
@@ -403,9 +443,10 @@ async function toggleEstado(cargo) {
   cargo.activo = !estabaActivo
   try {
     const { data } = await cargoApi.cambiarEstado(cargo.id, !estabaActivo)
-    const afectados = data?.asp_activos_afectados ?? 0
-    if (estabaActivo && afectados > 0) {
-      avisoAfectados.value = { nombre: cargo.nombre, cantidad: afectados }
+    const asp = data?.asp_activos_afectados ?? 0
+    const cuadros = data?.cuadro_activos_afectados ?? 0
+    if (estabaActivo && (asp > 0 || cuadros > 0)) {
+      avisoAfectados.value = { nombre: cargo.nombre, asp, cuadros }
       await nextTick()
       document
         .getElementById('aviso-afectados')

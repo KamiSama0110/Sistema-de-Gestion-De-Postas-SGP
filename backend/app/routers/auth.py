@@ -128,6 +128,8 @@ async def get_me(
             "nombre": usuario.cuadro.nombre,
             "apellidos": usuario.cuadro.apellidos,
             "sexo": usuario.cuadro.sexo.value,
+            "cargo_id": usuario.cuadro.cargo_id,
+            # Se mantiene el texto por compatibilidad con clientes actuales.
             "cargo": usuario.cuadro.cargo,
             "area": usuario.cuadro.area,
         }

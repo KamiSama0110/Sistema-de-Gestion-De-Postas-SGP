@@ -105,7 +105,7 @@ El rol se lee de la base de datos en cada peticion (no del token).
 
 `python seed.py` recrea las tablas y carga:
 
-- 6 cargos, 51 cuadros (47 activos), 2 franjas, 24 feriados.
+- 23 cargos (6 compartidos + 17 exclusivos de cuadros), 51 cuadros (47 activos), 2 franjas, 24 feriados.
 - 42 ASP (37 activos), 10 postas, 20 turnos.
 - Guardias de ASP de los ultimos meses con novedades.
 - 7 planes mensuales de cuadro (pasados + actual + siguiente) con guardias generadas e incidencias.
@@ -117,6 +117,18 @@ Cuentas:
 | `admin` | `admin1234` | admin |
 
 El unico usuario que crea el sistema es `admin`, y lo hace el backend al levantar (segun `ADMIN_USERNAME` / `ADMIN_PASSWORD`). Las cuentas de cuadro no las crea el sistema: se generan desde la app con `POST /cuadros/{id}/cuenta`.
+
+## Catálogo de cargos compartido
+
+ASP y cuadros usan la misma tabla `cargo`, con un campo `ambito` que controla dónde se ofrece cada cargo en los formularios:
+
+| Ámbito | Dónde se muestra |
+|--------|------------------|
+| `asp` | Solo en el formulario de ASP |
+| `cuadro` | Solo en el formulario de cuadros |
+| `ambos` | En ambos formularios |
+
+`cuadro.cargo_id` es la FK definitiva. La columna de texto `cuadro.cargo` se conserva temporalmente y se escribe en paralelo para no romper clientes antiguos; se eliminará en una release posterior. Los PATCH pueden enviar `cargo_id` o el texto legacy `cargo` como alternativa.
 
 ## API
 

@@ -1,12 +1,14 @@
 from pydantic import BaseModel, Field, field_validator
 from typing import Optional
 
+from app.models.enums import AmbitoCargoEnum
 from app.utils.validators import texto_no_vacio, texto_opcional_no_vacio
 
 
 class CargoBase(BaseModel):
     nombre: str = Field(..., min_length=1, max_length=100)
     descripcion: Optional[str] = Field(None, max_length=1000)
+    ambito: AmbitoCargoEnum = AmbitoCargoEnum.ambos
 
     @field_validator('nombre')
     @classmethod
@@ -26,6 +28,7 @@ class CargoCreate(CargoBase):
 class CargoUpdate(BaseModel):
     nombre: Optional[str] = Field(None, min_length=1, max_length=100)
     descripcion: Optional[str] = Field(None, max_length=1000)
+    ambito: Optional[AmbitoCargoEnum] = None
 
     @field_validator('nombre')
     @classmethod
@@ -51,6 +54,7 @@ class CargoResponse(CargoBase):
 
 class CargoCambiarEstadoResponse(CargoResponse):
     asp_activos_afectados: int = 0
+    cuadro_activos_afectados: int = 0
 
 
 class PaginatedCargo(BaseModel):

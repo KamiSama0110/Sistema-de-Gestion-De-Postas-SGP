@@ -808,7 +808,7 @@ const onBuscar = debounce(() => {
 
 async function cargarCargos() {
   try {
-    const res = await cargoApi.listar(true, 1, 100)
+    const res = await cargoApi.listar(true, 1, 100, null, 'asp')
     const items = res.data.items || []
     cargosList.value = items
     const map = {}

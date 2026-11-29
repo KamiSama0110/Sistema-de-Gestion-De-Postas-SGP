@@ -6,8 +6,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.core.security import get_password_hash
+from app.models.cargo import Cargo
 from app.models.cuadro import Cuadro
-from app.models.enums import EstadoGuardiaCuadroEnum, EstadoPlanGuardiaEnum, SexoEnum
+from app.models.enums import (
+    AmbitoCargoEnum,
+    EstadoGuardiaCuadroEnum,
+    EstadoPlanGuardiaEnum,
+    SexoEnum,
+)
 from app.models.plan_guardia_cuadro import GuardiaCuadro
 from app.models.usuario import Usuario
 from app.schemas.cuadro import (
@@ -17,6 +23,36 @@ from app.schemas.cuadro import (
     CuadroCuentaPassword,
     CuadroUpdate,
 )
+
+
+async def _resolver_cargo_id(
+    db: AsyncSession, cargo_id: int | None, cargo_nombre: str | None
+) -> tuple[int, str]:
+    """Resuelve el cargo del catálogo, aceptando el texto legacy como fallback."""
+    query = select(Cargo).where(
+        Cargo.activo.is_(True),
+        Cargo.ambito.in_(
+            (AmbitoCargoEnum.cuadro.value, AmbitoCargoEnum.ambos.value)
+        ),
+    )
+    if cargo_id is not None:
+        query = query.where(Cargo.id == cargo_id)
+    elif cargo_nombre and cargo_nombre.strip():
+        nombre = cargo_nombre.strip().lower()
+        query = query.where(func.lower(func.trim(Cargo.nombre)) == nombre)
+    else:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Debe especificar cargo_id o cargo",
+        )
+
+    cargo = (await db.execute(query)).scalar_one_or_none()
+    if not cargo:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="El cargo especificado no existe o está inactivo",
+        )
+    return cargo.id, cargo.nombre
 
 
 async def get_cuadro_by_id(db: AsyncSession, cuadro_id: int) -> Cuadro:
@@ -61,11 +97,12 @@ async def listar_cuadros(
 
     if q:
         search = f"%{q}%"
-        query = query.where(
+        query = query.outerjoin(Cargo, Cuadro.cargo_id == Cargo.id).where(
             or_(
                 Cuadro.nombre.ilike(search),
                 Cuadro.apellidos.ilike(search),
                 Cuadro.ci.ilike(search),
+                Cargo.nombre.ilike(search),
             )
         )
     if sexo:
@@ -95,11 +132,16 @@ async def crear_cuadro(db: AsyncSession, datos: CuadroCreate) -> Cuadro:
                 status_code=status.HTTP_409_CONFLICT, detail="El CI ya está registrado"
             )
 
+    cargo_id, cargo_nombre = await _resolver_cargo_id(
+        db, datos.cargo_id, datos.cargo
+    )
+
     cuadro = Cuadro(
         nombre=datos.nombre,
         apellidos=datos.apellidos,
         ci=datos.ci,
-        cargo=datos.cargo,
+        cargo_id=cargo_id,
+        cargo=cargo_nombre,
         area=datos.area,
         telefono=datos.telefono,
         sexo=datos.sexo,
@@ -199,6 +241,15 @@ async def actualizar_cuadro(
     cuadro = await get_cuadro_by_id(db, cuadro_id)
 
     update_data = datos.model_dump(exclude_unset=True)
+
+    if "cargo_id" in update_data or "cargo" in update_data:
+        cargo_id, cargo_nombre = await _resolver_cargo_id(
+            db, datos.cargo_id, datos.cargo
+        )
+        # El texto legacy siempre se escribe desde el nombre canónico.
+        update_data.pop("cargo", None)
+        update_data["cargo_id"] = cargo_id
+        update_data["cargo"] = cargo_nombre
 
     if "ci" in update_data and update_data["ci"] is not None:
         existing = await get_cuadro_by_ci(db, update_data["ci"])

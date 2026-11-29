@@ -3,6 +3,7 @@ from typing import Annotated, Optional
 
 from pydantic import BaseModel, Field, field_validator, model_validator, StringConstraints
 
+from app.core.types import IdOpcional
 from app.models.enums import SexoEnum
 from app.schemas.feriado import GuardiaDesasignada
 from app.utils.validators import (
@@ -23,7 +24,9 @@ class CuadroBase(BaseModel):
     nombre: Nombre
     apellidos: Apellidos
     ci: CI
-    cargo: str = Field(..., max_length=100)
+    cargo_id: IdOpcional = None
+    # Legacy: se acepta como alternativa a cargo_id durante la transición.
+    cargo: Optional[str] = Field(None, max_length=100)
     area: str = Field(..., max_length=100)
     telefono: Optional[Telefono] = None
     sexo: SexoEnum
@@ -50,6 +53,12 @@ class CuadroBase(BaseModel):
 
 class CuadroCreate(CuadroBase):
     @model_validator(mode="after")
+    def validar_cargo(self):
+        if self.cargo_id is None and not self.cargo:
+            raise ValueError("Debe especificar cargo_id o cargo")
+        return self
+
+    @model_validator(mode="after")
     def validar_ci_consistente(self):
         validar_ci_paridad(self.ci, self.sexo)
         return self
@@ -59,6 +68,7 @@ class CuadroUpdate(BaseModel):
     nombre: Optional[Nombre] = None
     apellidos: Optional[Apellidos] = None
     ci: Optional[CI] = None
+    cargo_id: IdOpcional = None
     cargo: Optional[str] = Field(None, max_length=100)
     area: Optional[str] = Field(None, max_length=100)
     telefono: Optional[Telefono] = None
@@ -100,6 +110,7 @@ class CuadroResponse(BaseModel):
     nombre: str
     apellidos: str
     ci: Optional[str]
+    cargo_id: int
     cargo: str
     area: str
     telefono: Optional[str]
@@ -121,6 +132,7 @@ class CuadroListResponse(BaseModel):
     nombre: str
     apellidos: str
     ci: Optional[str]
+    cargo_id: int
     cargo: str
     area: str
     sexo: SexoEnum

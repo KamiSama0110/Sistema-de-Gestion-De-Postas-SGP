@@ -110,7 +110,7 @@
         </div>
 
         <!-- Desktop: table -->
-        <v-table v-else-if="!cargando && cargos.length > 0" key="table" density="comfortable">
+        <v-table v-else-if="!cargando && cargos.length > 0" key="table" density="default">
           <thead>
             <tr>
               <th class="text-body-1 font-weight-bold text-medium-emphasis">Nombre</th>
@@ -222,7 +222,7 @@
               label="Nombre *"
               placeholder="Ej: ASP, Supervisor..."
               variant="outlined"
-              density="comfortable"
+              density="default"
               :error-messages="errores.nombre"
               maxlength="100"
               counter="100"
@@ -234,7 +234,7 @@
               label="Descripción (opcional)"
               placeholder="Describe las funciones de este cargo..."
               variant="outlined"
-              density="comfortable"
+              density="default"
               :error-messages="errores.descripcion"
               rows="3"
               auto-grow

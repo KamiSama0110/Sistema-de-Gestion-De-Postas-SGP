@@ -67,7 +67,7 @@
                             readonly
                             append-inner-icon="mdi-clock-outline"
                             variant="outlined"
-                            density="comfortable"
+                            density="default"
                             hide-details="auto"
                             :error-messages="franja._error ? [franja._error] : []"
                             v-bind="menuProps"
@@ -110,7 +110,7 @@
                             readonly
                             append-inner-icon="mdi-clock-outline"
                             variant="outlined"
-                            density="comfortable"
+                            density="default"
                             hide-details="auto"
                             :error-messages="franja._error ? [franja._error] : []"
                             v-bind="menuProps"
@@ -150,7 +150,7 @@
                     v-model="franja._activa"
                     color="primary"
                     label="Activa"
-                    density="comfortable"
+                    density="default"
                     hide-details
                     class="mt-2"
                   />
@@ -188,7 +188,7 @@
               :items="anios"
               label="Año"
               variant="outlined"
-              density="comfortable"
+              density="default"
               hide-details
               class="config-anio"
             />
@@ -239,7 +239,7 @@
               </div>
 
               <!-- Desktop -->
-              <v-table v-else-if="!cargandoFeriados && feriados.length > 0" key="table" density="comfortable">
+              <v-table v-else-if="!cargandoFeriados && feriados.length > 0" key="table" density="default">
                 <thead>
                   <tr>
                     <th class="text-body-1 font-weight-bold text-medium-emphasis">Fecha</th>
@@ -304,7 +304,7 @@
                   readonly
                   append-inner-icon="mdi-calendar"
                   variant="outlined"
-                  density="comfortable"
+                  density="default"
                   :error-messages="erroresFeriado.fecha"
                   v-bind="menuProps"
                   class="mb-3"
@@ -316,7 +316,7 @@
               v-model="formFeriado.descripcion"
               label="Descripción *"
               variant="outlined"
-              density="comfortable"
+              density="default"
               :error-messages="erroresFeriado.descripcion"
               rows="2"
               auto-grow

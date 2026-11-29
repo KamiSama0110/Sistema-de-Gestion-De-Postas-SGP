@@ -178,7 +178,7 @@
           </div>
 
           <!-- Desktop: table -->
-          <v-table v-else-if="!cargando && cuadros.length > 0" key="table" density="comfortable">
+          <v-table v-else-if="!cargando && cuadros.length > 0" key="table" density="default">
             <thead>
               <tr>
                 <th class="text-body-1 font-weight-bold text-medium-emphasis">Nombre</th>
@@ -290,7 +290,7 @@
                   v-model="form.nombre"
                   label="Nombre *"
                   variant="outlined"
-                  density="comfortable"
+                  density="default"
                   :error-messages="errores.nombre"
                   maxlength="100"
                   class="mb-1"
@@ -301,7 +301,7 @@
                   v-model="form.apellidos"
                   label="Apellidos *"
                   variant="outlined"
-                  density="comfortable"
+                  density="default"
                   :error-messages="errores.apellidos"
                   maxlength="150"
                   class="mb-1"
@@ -315,7 +315,7 @@
                   label="CI *"
                   placeholder="00000000000"
                   variant="outlined"
-                  density="comfortable"
+                  density="default"
                   :error-messages="errores.ci"
                   maxlength="11"
                   counter="11"
@@ -334,7 +334,7 @@
                   item-title="label"
                   item-value="value"
                   variant="outlined"
-                  density="comfortable"
+                  density="default"
                   :error-messages="errores.sexo"
                   class="mb-1"
                 />
@@ -346,7 +346,7 @@
                   v-model="form.cargo"
                   label="Cargo *"
                   variant="outlined"
-                  density="comfortable"
+                  density="default"
                   :error-messages="errores.cargo"
                   maxlength="100"
                   class="mb-1"
@@ -357,7 +357,7 @@
                   v-model="form.area"
                   label="Área *"
                   variant="outlined"
-                  density="comfortable"
+                  density="default"
                   :error-messages="errores.area"
                   maxlength="100"
                   class="mb-1"
@@ -369,7 +369,7 @@
               label="Teléfono (opcional)"
               placeholder="+53XXXXXXXX"
               variant="outlined"
-              density="comfortable"
+              density="default"
               :error-messages="errores.telefono"
               class="mb-1"
             />
@@ -377,7 +377,7 @@
               v-model="form.sin_guardia_vie_dom"
               color="primary"
               label="No se le asigna guardia de viernes a domingo"
-              density="comfortable"
+              density="default"
               hide-details
               class="mb-1"
             />
@@ -385,7 +385,7 @@
               v-model="form.observaciones"
               label="Observaciones (opcional)"
               variant="outlined"
-              density="comfortable"
+              density="default"
               :error-messages="errores.observaciones"
               rows="2"
               auto-grow
@@ -441,7 +441,7 @@
                 label="Nueva contraseña"
                 :type="mostrarPassword ? 'text' : 'password'"
                 variant="outlined"
-                density="comfortable"
+                density="default"
                 :error-messages="erroresCuenta.password_nueva"
                 hint="Mínimo 8 caracteres"
                 persistent-hint
@@ -454,7 +454,7 @@
                     :aria-label="mostrarPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'"
                     variant="text"
                     size="small"
-                    density="comfortable"
+                    density="default"
                     @click="mostrarPassword = !mostrarPassword"
                   />
                 </template>
@@ -471,7 +471,7 @@
                 v-model="cuentaForm.username"
                 label="Usuario"
                 variant="outlined"
-                density="comfortable"
+                density="default"
                 :error-messages="erroresCuenta.username"
                 hint="Mínimo 3 caracteres"
                 persistent-hint
@@ -484,7 +484,7 @@
                 label="Contraseña"
                 :type="mostrarPassword ? 'text' : 'password'"
                 variant="outlined"
-                density="comfortable"
+                density="default"
                 :error-messages="erroresCuenta.password"
                 hint="Mínimo 8 caracteres"
                 persistent-hint
@@ -497,7 +497,7 @@
                     :aria-label="mostrarPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'"
                     variant="text"
                     size="small"
-                    density="comfortable"
+                    density="default"
                     @click="mostrarPassword = !mostrarPassword"
                   />
                 </template>

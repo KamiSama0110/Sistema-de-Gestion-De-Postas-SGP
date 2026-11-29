@@ -123,7 +123,7 @@
         </div>
 
         <!-- Desktop: table -->
-        <v-table v-else-if="!cargando && postas.length > 0" key="table" density="comfortable">
+        <v-table v-else-if="!cargando && postas.length > 0" key="table" density="default">
           <thead>
             <tr>
               <th class="text-body-1 font-weight-bold text-medium-emphasis">Nombre</th>
@@ -341,7 +341,7 @@
                   label="Nombre *"
                   placeholder="Ej: Posta Central..."
                   variant="outlined"
-                  density="comfortable"
+                  density="default"
                   :error-messages="errores.nombre"
                   maxlength="100"
                   counter="100"
@@ -356,7 +356,7 @@
                   item-title="label"
                   item-value="value"
                   variant="outlined"
-                  density="comfortable"
+                  density="default"
                   :error-messages="errores.tipo"
                   class="mb-1"
                 />
@@ -366,7 +366,7 @@
               v-model="form.descripcion"
               label="Descripción (opcional)"
               variant="outlined"
-              density="comfortable"
+              density="default"
               :error-messages="errores.descripcion"
               rows="2"
               auto-grow
@@ -376,7 +376,7 @@
               v-model="form.ubicacion"
               label="Ubicación (opcional)"
               variant="outlined"
-              density="comfortable"
+              density="default"
               :error-messages="errores.ubicacion"
               class="mb-1"
             />
@@ -384,7 +384,7 @@
               v-model="form.observaciones"
               label="Observaciones (opcional)"
               variant="outlined"
-              density="comfortable"
+              density="default"
               :error-messages="errores.observaciones"
               rows="2"
               auto-grow
@@ -440,7 +440,7 @@
               label="Nombre *"
               placeholder="Ej: Turno A, Turno mañana..."
               variant="outlined"
-              density="comfortable"
+              density="default"
               :error-messages="erroresTurno.nombre"
               maxlength="50"
               counter="50"
@@ -456,7 +456,7 @@
                       readonly
                       append-inner-icon="mdi-clock-outline"
                       variant="outlined"
-                      density="comfortable"
+                      density="default"
                       :error-messages="erroresTurno.hora_inicio"
                       v-bind="menuProps"
                       class="mb-1"
@@ -497,7 +497,7 @@
                       readonly
                       append-inner-icon="mdi-clock-outline"
                       variant="outlined"
-                      density="comfortable"
+                      density="default"
                       :error-messages="erroresTurno.hora_fin"
                       v-bind="menuProps"
                       class="mb-1"
@@ -536,7 +536,7 @@
               type="number"
               min="1"
               variant="outlined"
-              density="comfortable"
+              density="default"
               :error-messages="erroresTurno.asp_requeridos"
               class="mb-1"
             />

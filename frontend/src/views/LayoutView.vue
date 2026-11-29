@@ -7,8 +7,8 @@
     :rail="isRail"
     :permanent="!mobile"
     :temporary="mobile"
-    :width="240"
-    :rail-width="64"
+    :width="256"
+    :rail-width="72"
     elevation="0"
     class="sgp-sidebar"
   >
@@ -50,7 +50,7 @@
     </div>
 
     <!-- Expanded mode: standard list -->
-    <v-list v-else nav density="comfortable" class="px-2" active-class="sgp-nav-active" aria-label="Navegación principal">
+    <v-list v-else nav density="default" class="px-2" active-class="sgp-nav-active" aria-label="Navegación principal">
       <template v-for="(group, gi) in navGroupsVisibles" :key="group.label">
         <v-divider v-if="gi > 0 && group.mostrarCabecera" class="mx-3 mb-1" />
         <v-list-subheader v-if="group.mostrarCabecera" class="sgp-nav-header">
@@ -91,7 +91,7 @@
       <template v-if="!isRail">
         <template v-if="!mobile">
           <v-divider class="mx-3 my-2" />
-          <v-list nav density="comfortable" class="px-2">
+          <v-list nav density="default" class="px-2">
             <v-list-item
               prepend-icon="mdi-chevron-left"
               title="Contraer menú"
@@ -101,7 +101,7 @@
           </v-list>
         </template>
         <v-divider class="mx-3 my-2" />
-        <v-list nav density="comfortable" class="px-2">
+        <v-list nav density="default" class="px-2">
           <v-list-item
             prepend-icon="mdi-logout"
             title="Salir"
@@ -115,7 +115,7 @@
   </v-navigation-drawer>
 
   <v-main>
-    <v-app-bar flat height="64" class="sgp-topbar border-b">
+    <v-app-bar flat height="72" class="sgp-topbar border-b">
       <v-app-bar-nav-icon
         v-if="mobile"
         aria-label="Abrir menu"
@@ -319,8 +319,8 @@ async function confirmLogout() {
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: rgba(0, 0, 0, 0.45);
-  height: 32px;
-  min-height: 32px;
+  height: 2rem;
+  min-height: 2rem;
 }
 
 .sgp-nav-active-rail {

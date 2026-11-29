@@ -62,7 +62,7 @@
           v-else-if="!planId"
           type="info"
           variant="tonal"
-          density="comfortable"
+          density="default"
           icon="mdi-calendar-remove-outline"
         >
           No hay un plan aprobado para {{ mesLabel(mes) }} {{ anio }}.

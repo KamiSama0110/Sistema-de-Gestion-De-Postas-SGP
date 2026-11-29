@@ -120,7 +120,7 @@
         </div>
 
         <!-- Desktop -->
-        <v-table v-else density="comfortable">
+        <v-table v-else density="default">
           <thead>
             <tr>
               <th class="text-body-1 font-weight-bold text-medium-emphasis">Fecha y hora</th>

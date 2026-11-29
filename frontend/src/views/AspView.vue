@@ -140,7 +140,7 @@
         </div>
 
         <!-- Desktop: table -->
-        <v-table v-else-if="!cargando && asps.length > 0" key="table" density="comfortable">
+        <v-table v-else-if="!cargando && asps.length > 0" key="table" density="default">
           <thead>
             <tr>
               <th class="text-body-1 font-weight-bold text-medium-emphasis">CI</th>
@@ -317,7 +317,7 @@
                   label="CI *"
                   placeholder="00000000000"
                   variant="outlined"
-                  density="comfortable"
+                  density="default"
                   :error-messages="errores.ci"
                   maxlength="11"
                   counter="11"
@@ -336,7 +336,7 @@
                   item-title="label"
                   item-value="value"
                   variant="outlined"
-                  density="comfortable"
+                  density="default"
                   :error-messages="errores.sexo"
                   class="mb-1"
                 />
@@ -348,7 +348,7 @@
                   v-model="form.nombre"
                   label="Nombre *"
                   variant="outlined"
-                  density="comfortable"
+                  density="default"
                   :error-messages="errores.nombre"
                   class="mb-1"
                 />
@@ -358,7 +358,7 @@
                   v-model="form.apellidos"
                   label="Apellidos *"
                   variant="outlined"
-                  density="comfortable"
+                  density="default"
                   :error-messages="errores.apellidos"
                   class="mb-1"
                 />
@@ -374,7 +374,7 @@
                       readonly
                       append-inner-icon="mdi-calendar"
                       variant="outlined"
-                      density="comfortable"
+                      density="default"
                       :error-messages="errores.fecha_nacimiento"
                       v-bind="menuProps"
                       class="mb-1"
@@ -392,7 +392,7 @@
                       readonly
                       append-inner-icon="mdi-calendar"
                       variant="outlined"
-                      density="comfortable"
+                      density="default"
                       :error-messages="errores.fecha_ingreso"
                       v-bind="menuProps"
                       class="mb-1"
@@ -411,7 +411,7 @@
                   item-title="nombre"
                   item-value="id"
                   variant="outlined"
-                  density="comfortable"
+                  density="default"
                   :error-messages="errores.cargo_id"
                   class="mb-1"
                 />
@@ -424,7 +424,7 @@
                   item-title="label"
                   item-value="value"
                   variant="outlined"
-                  density="comfortable"
+                  density="default"
                   :error-messages="errores.nivel_escolaridad"
                   class="mb-1"
                 />
@@ -437,7 +437,7 @@
                   label="Teléfono (opcional)"
                   placeholder="+53XXXXXXXX"
                   variant="outlined"
-                  density="comfortable"
+                  density="default"
                   :error-messages="errores.telefono"
                   class="mb-1"
                 />
@@ -447,7 +447,7 @@
                   v-model="form.direccion"
                   label="Dirección (opcional)"
                   variant="outlined"
-                  density="comfortable"
+                  density="default"
                   :error-messages="errores.direccion"
                   class="mb-1"
                 />
@@ -457,7 +457,7 @@
               v-model="form.observaciones"
               label="Observaciones (opcional)"
               variant="outlined"
-              density="comfortable"
+              density="default"
               :error-messages="errores.observaciones"
               rows="2"
               auto-grow
@@ -508,7 +508,7 @@
             item-title="label"
             item-value="value"
             variant="outlined"
-            density="comfortable"
+            density="default"
             :error-messages="erroresEstado.estado"
             class="mb-2"
           />
@@ -516,7 +516,7 @@
             v-model="estadoForm.observacion"
             label="Observación (opcional)"
             variant="outlined"
-            density="comfortable"
+            density="default"
             rows="2"
             auto-grow
           />

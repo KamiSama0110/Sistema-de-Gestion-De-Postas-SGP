@@ -18,7 +18,7 @@
         v-model="tab"
         color="primary"
         show-arrows
-        density="comfortable"
+        density="default"
         slider-transition="grow"
         :slider-transition-duration="300"
         class="mb-4"
@@ -38,7 +38,7 @@
               readonly
               append-inner-icon="mdi-calendar"
               hide-details
-              density="comfortable"
+              density="default"
               :style="mobile ? undefined : 'max-width: 180px'"
             />
           </template>
@@ -54,7 +54,7 @@
               readonly
               append-inner-icon="mdi-calendar"
               hide-details
-              density="comfortable"
+              density="default"
               :style="mobile ? undefined : 'max-width: 180px'"
             />
           </template>

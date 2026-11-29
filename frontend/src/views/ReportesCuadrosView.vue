@@ -18,7 +18,7 @@
         v-model="tab"
         color="primary"
         show-arrows
-        density="comfortable"
+        density="default"
         slider-transition="grow"
         :slider-transition-duration="300"
         class="mb-4"
@@ -39,7 +39,7 @@
               :items="anios"
               label="Año"
               hide-details
-              density="comfortable"
+              density="default"
               :style="mobile ? undefined : 'max-width: 140px'"
             />
             <v-select
@@ -49,7 +49,7 @@
               item-value="value"
               label="Mes"
               hide-details
-              density="comfortable"
+              density="default"
               :style="mobile ? undefined : 'max-width: 220px'"
             />
           </template>
@@ -64,7 +64,7 @@
                   readonly
                   append-inner-icon="mdi-calendar"
                   hide-details
-                  density="comfortable"
+                  density="default"
                   :style="mobile ? undefined : 'max-width: 180px'"
                 />
               </template>
@@ -80,7 +80,7 @@
                   readonly
                   append-inner-icon="mdi-calendar"
                   hide-details
-                  density="comfortable"
+                  density="default"
                   :style="mobile ? undefined : 'max-width: 180px'"
                 />
               </template>
@@ -97,7 +97,7 @@
               label="Severidad"
               clearable
               hide-details
-              density="comfortable"
+              density="default"
               :style="mobile ? undefined : 'max-width: 170px'"
             />
             <v-select
@@ -108,7 +108,7 @@
               label="Tipo"
               clearable
               hide-details
-              density="comfortable"
+              density="default"
               :style="mobile ? undefined : 'max-width: 200px'"
             />
           </template>

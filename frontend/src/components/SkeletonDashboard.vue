@@ -2,7 +2,7 @@
   <div role="status" aria-busy="true" aria-live="polite">
     <v-row class="mb-6" dense>
       <v-col v-for="i in 4" :key="i" cols="6" md="3">
-        <v-card rounded="lg" class="pa-4" style="min-height: 120px">
+        <v-card rounded="lg" class="pa-4" style="min-height: 7.5rem">
           <v-skeleton-loader type="list-item-avatar-two-line" class="skeleton-dash-card" />
         </v-card>
       </v-col>

@@ -156,7 +156,7 @@
         </div>
 
         <!-- Desktop: table -->
-        <v-table v-else-if="!cargando && guardias.length > 0" key="table" density="comfortable">
+        <v-table v-else-if="!cargando && guardias.length > 0" key="table" density="default">
           <thead>
             <tr>
               <th class="text-body-1 font-weight-bold text-medium-emphasis">ASP</th>
@@ -385,7 +385,7 @@
               :item-title="item => `${item.nombre} ${item.apellidos} (${item.ci})`"
               item-value="id"
               variant="outlined"
-              density="comfortable"
+              density="default"
               :error-messages="errores.asp_id"
               :disabled="!!editando"
               class="mb-3"
@@ -397,7 +397,7 @@
               :item-title="item => `${item.posta_nombre} — ${item.nombre} (${item.hora_inicio?.slice(0,5)}-${item.hora_fin?.slice(0,5)})`"
               item-value="id"
               variant="outlined"
-              density="comfortable"
+              density="default"
               :error-messages="errores.turno_posta_id"
               :disabled="!!editando"
               class="mb-3"
@@ -410,7 +410,7 @@
                   readonly
                   append-inner-icon="mdi-calendar"
                   variant="outlined"
-                  density="comfortable"
+                  density="default"
                   :error-messages="errores.fecha"
                   :disabled="!!editando"
                   v-bind="menuProps"
@@ -423,7 +423,7 @@
               v-model="form.observaciones"
               label="Observaciones (opcional)"
               variant="outlined"
-              density="comfortable"
+              density="default"
               rows="2"
               auto-grow
               class="mb-1"
@@ -479,7 +479,7 @@
                   readonly
                   append-inner-icon="mdi-clock-outline"
                   variant="outlined"
-                  density="comfortable"
+                  density="default"
                   :error-messages="erroresConfirmar.hora_llegada"
                   v-bind="menuProps"
                 />
@@ -539,7 +539,7 @@
                   readonly
                   append-inner-icon="mdi-clock-outline"
                   variant="outlined"
-                  density="comfortable"
+                  density="default"
                   :error-messages="erroresFinalizar.hora_fin_real"
                   v-bind="menuProps"
                   class="mb-3"
@@ -560,7 +560,7 @@
               v-model="formFin.observaciones"
               label="Observaciones (opcional)"
               variant="outlined"
-              density="comfortable"
+              density="default"
               rows="2"
               auto-grow
             />
@@ -614,7 +614,7 @@
               v-model="formAusente.motivo_ausencia"
               label="Motivo de ausencia *"
               variant="outlined"
-              density="comfortable"
+              density="default"
               rows="3"
               auto-grow
               :error-messages="erroresAusente.motivo_ausencia"
@@ -624,7 +624,7 @@
               v-model="formAusente.observaciones"
               label="Observaciones (opcional)"
               variant="outlined"
-              density="comfortable"
+              density="default"
               rows="2"
               auto-grow
               class="mb-1"
@@ -686,7 +686,7 @@
               v-model="formCancelar.motivo"
               label="Motivo (opcional)"
               variant="outlined"
-              density="comfortable"
+              density="default"
               :error-messages="erroresCancelar.motivo"
               class="mb-3"
             />
@@ -694,7 +694,7 @@
               v-model="formCancelar.observaciones"
               label="Observaciones (opcional)"
               variant="outlined"
-              density="comfortable"
+              density="default"
               rows="2"
               auto-grow
               class="mb-1"
@@ -741,7 +741,7 @@
               item-title="label"
               item-value="value"
               variant="outlined"
-              density="comfortable"
+              density="default"
               :error-messages="erroresNovedad.tipo"
               class="mb-3"
             />
@@ -749,7 +749,7 @@
               v-model="formNovedad.descripcion"
               label="Descripción *"
               variant="outlined"
-              density="comfortable"
+              density="default"
               :error-messages="erroresNovedad.descripcion"
               rows="3"
               auto-grow
@@ -762,7 +762,7 @@
               item-title="label"
               item-value="value"
               variant="outlined"
-              density="comfortable"
+              density="default"
             />
           </v-form>
         </v-card-text>

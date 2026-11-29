@@ -20,7 +20,7 @@
         <div v-if="!cargando" key="content">
       <v-row class="mb-6" dense>
         <v-col v-for="stat in stats" :key="stat.label" cols="6" md="3">
-          <v-card rounded="lg" class="stat-card pa-4 d-flex flex-column" style="min-height: 120px">
+          <v-card rounded="lg" class="stat-card pa-4 d-flex flex-column" style="min-height: 7.5rem">
             <div class="d-flex align-center ga-3 mb-auto">
               <v-avatar :color="stat.color" size="40" rounded="lg">
                 <v-icon :icon="stat.icon" color="white" size="20" />
@@ -83,7 +83,7 @@
             </v-chip>
           </div>
 
-          <v-table v-if="!mobile" density="comfortable">
+          <v-table v-if="!mobile" density="default">
             <thead>
               <tr>
                 <th class="text-caption font-weight-bold text-medium-emphasis">ASP</th>

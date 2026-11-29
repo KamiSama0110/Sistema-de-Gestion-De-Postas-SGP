@@ -205,7 +205,7 @@
           </div>
 
           <!-- Desktop: table -->
-          <v-table v-else-if="!cargando && guardias.length > 0" key="table" density="comfortable">
+          <v-table v-else-if="!cargando && guardias.length > 0" key="table" density="default">
             <thead>
               <tr>
                 <th class="text-body-1 font-weight-bold text-medium-emphasis">Fecha</th>
@@ -399,7 +399,7 @@
                 readonly
                 append-inner-icon="mdi-calendar"
                 variant="outlined"
-                density="comfortable"
+                density="default"
                 v-bind="menuProps"
                 class="mb-2"
               />
@@ -414,7 +414,7 @@
                 readonly
                 append-inner-icon="mdi-clock-outline"
                 variant="outlined"
-                density="comfortable"
+                density="default"
                 v-bind="menuProps"
               />
             </template>
@@ -459,7 +459,7 @@
                 readonly
                 append-inner-icon="mdi-calendar"
                 variant="outlined"
-                density="comfortable"
+                density="default"
                 v-bind="menuProps"
                 class="mb-2"
               />
@@ -474,7 +474,7 @@
                 readonly
                 append-inner-icon="mdi-clock-outline"
                 variant="outlined"
-                density="comfortable"
+                density="default"
                 v-bind="menuProps"
               />
             </template>
@@ -515,14 +515,14 @@
             v-model="motivoIncumplir"
             :label="justificada ? 'Motivo *' : 'Motivo (opcional)'"
             variant="outlined"
-            density="comfortable"
+            density="default"
             rows="3"
             auto-grow
             maxlength="300"
             counter
             class="mb-2"
           />
-          <v-switch v-model="justificada" color="primary" label="Justificada" density="comfortable" hide-details />
+          <v-switch v-model="justificada" color="primary" label="Justificada" density="default" hide-details />
         </v-card-text>
         <v-card-actions class="pa-5 pt-0">
           <v-spacer />
@@ -549,7 +549,7 @@
             v-model="motivoCancelar"
             label="Motivo *"
             variant="outlined"
-            density="comfortable"
+            density="default"
             rows="3"
             auto-grow
             maxlength="300"

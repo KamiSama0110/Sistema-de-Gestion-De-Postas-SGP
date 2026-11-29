@@ -4,7 +4,7 @@
     <p class="text-body-2 text-medium-emphasis">Sin registros para el período seleccionado</p>
   </div>
 
-  <v-table v-else-if="!mobile" density="comfortable">
+  <v-table v-else-if="!mobile" density="default">
     <thead>
       <tr>
         <th

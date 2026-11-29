@@ -111,7 +111,7 @@
         </div>
 
         <!-- Desktop: table -->
-        <v-table v-else-if="!cargando && turnos.length > 0" key="table" density="comfortable">
+        <v-table v-else-if="!cargando && turnos.length > 0" key="table" density="default">
           <thead>
             <tr>
               <th class="text-body-1 font-weight-bold text-medium-emphasis">Nombre</th>
@@ -211,7 +211,7 @@
               item-title="nombre"
               item-value="id"
               variant="outlined"
-              density="comfortable"
+              density="default"
               :error-messages="errores.posta_id"
               class="mb-3"
             />
@@ -220,7 +220,7 @@
               label="Nombre *"
               placeholder="Ej: Turno A, Turno mañana..."
               variant="outlined"
-              density="comfortable"
+              density="default"
               :error-messages="errores.nombre"
               maxlength="50"
               counter="50"
@@ -236,7 +236,7 @@
                       readonly
                       append-inner-icon="mdi-clock-outline"
                       variant="outlined"
-                      density="comfortable"
+                      density="default"
                       :error-messages="errores.hora_inicio"
                       v-bind="menuProps"
                       class="mb-1"
@@ -277,7 +277,7 @@
                       readonly
                       append-inner-icon="mdi-clock-outline"
                       variant="outlined"
-                      density="comfortable"
+                      density="default"
                       :error-messages="errores.hora_fin"
                       v-bind="menuProps"
                       class="mb-1"
@@ -316,7 +316,7 @@
               type="number"
               min="1"
               variant="outlined"
-              density="comfortable"
+              density="default"
               :error-messages="errores.asp_requeridos"
               class="mb-1"
             />

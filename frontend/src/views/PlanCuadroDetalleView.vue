@@ -345,7 +345,7 @@
             v-if="genModo === 'reemplazar'"
             v-model="genConfirmado"
             color="primary"
-            density="comfortable"
+            density="default"
             hide-details
             label="Confirmo que quiero reemplazar las guardias planificadas"
             class="mb-3"
@@ -355,7 +355,7 @@
             label="Semilla (opcional)"
             type="number"
             variant="outlined"
-            density="comfortable"
+            density="default"
             hint="Misma semilla da el mismo resultado"
             persistent-hint
             class="mb-1"
@@ -448,7 +448,7 @@
             v-model="motivoRechazo"
             label="Motivo (opcional)"
             variant="outlined"
-            density="comfortable"
+            density="default"
             rows="3"
             auto-grow
           />

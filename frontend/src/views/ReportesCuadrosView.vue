@@ -172,6 +172,33 @@
             </v-chip>
           </div>
 
+          <v-alert
+            v-if="tab === 'cumplimiento' && datos.fuera_de_slot?.length"
+            type="warning"
+            variant="tonal"
+            density="compact"
+            class="mb-4"
+          >
+            <div class="text-body-2 font-weight-medium mb-2">
+              {{ datos.fuera_de_slot.length }} guardias fuera de los slots aplicables
+            </div>
+            <div class="d-flex flex-wrap ga-2">
+              <v-chip
+                v-for="g in datos.fuera_de_slot"
+                :key="g.guardia_id"
+                size="x-small"
+                variant="outlined"
+                color="warning"
+                label
+              >
+                {{ g.fecha }} · {{ g.franja_nombre }} · {{ g.cuadro_nombre }}
+              </v-chip>
+            </div>
+            <div class="text-caption mt-2">
+              Registros históricos en feriado o en días en que la franja no opera. No cuentan para la cobertura.
+            </div>
+          </v-alert>
+
           <v-row v-if="tab === 'cumplimiento'" dense class="mb-4">
             <v-col cols="12" md="6">
               <div class="text-body-2 font-weight-medium mb-2">Guardias del plan</div>
@@ -420,6 +447,7 @@ const resumenChips = computed(() => {
       { label: 'Slots', value: d.slots_totales, color: 'primary' },
       { label: 'Cubiertos', value: d.cubiertos, color: 'success' },
       { label: 'Sin cubrir', value: d.sin_cubrir, color: 'error' },
+      { label: 'Fuera de slot', value: d.fuera_de_slot?.length || 0, color: 'warning' },
       { label: 'Cobertura', value: pct(d.porcentaje_cobertura), color: d.porcentaje_cobertura >= 80 ? 'success' : 'warning' },
       {
         label: 'Cumplimiento',
@@ -571,6 +599,7 @@ const filasCumplimiento = computed(() => {
     { concepto: 'Slots del plan', valor: d.slots_totales },
     { concepto: 'Cubiertos', valor: d.cubiertos },
     { concepto: 'Sin cubrir', valor: d.sin_cubrir },
+    { concepto: 'Guardias fuera de slot', valor: d.fuera_de_slot?.length || 0 },
     { concepto: 'Planificadas', valor: d.planificadas },
     { concepto: 'Activas', valor: d.activas },
     { concepto: 'Finalizadas', valor: d.finalizadas },
@@ -711,6 +740,17 @@ onMounted(() => {
 })
 
 function notaExcel() {
+  if (tab.value === 'cumplimiento') {
+    const fuera = datos.value?.fuera_de_slot || []
+    if (!fuera.length) return ''
+    const detalle = fuera
+      .map((g) => `${g.fecha} ${g.franja_nombre} (${g.cuadro_nombre})`)
+      .join('; ')
+    return (
+      `Hay ${fuera.length} guardias fuera de los slots aplicables ` +
+      `(feriado o día no operativo): ${detalle}. No se incluyen en la cobertura.`
+    )
+  }
   if (tab.value !== 'incidencias') return ''
   const filtros = []
   if (severidadFiltro.value) filtros.push(`severidad: ${severidadLabel(severidadFiltro.value)}`)
@@ -743,7 +783,7 @@ function exportarExcel() {
     nota,
   })
   toast.success(
-    nota
+    tab.value === 'incidencias'
       ? `Excel exportado (página ${pagina.value} de ${totalPaginas.value})`
       : 'Excel exportado',
   )

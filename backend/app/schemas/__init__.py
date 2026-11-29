@@ -57,6 +57,7 @@ from app.schemas.reporte import (
     ReporteTardanzasResponse,
 )
 from app.schemas.reporte_cuadro import (
+    GuardiaFueraDeSlot,
     ReporteCumplimientoResponse,
     CuadroReporteItem,
     ReporteGuardiasPorCuadroResponse,

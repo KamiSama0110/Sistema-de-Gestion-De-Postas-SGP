@@ -235,7 +235,15 @@ async def generar_plan(
     await db.commit()
     await db.refresh(plan)
 
-    cubiertos = len(ocupadas_cubiertas) + creadas
+    # Solo cuentan los slots aplicables: una guardia histórica en feriado o en un día
+    # en que la franja no opera no debe sumar cobertura.
+    ids_slots_aplicables = {(s["fecha"], s["franja_id"]) for s in slots_aplicables}
+    cubiertas_ids = {
+        clave
+        for clave in ocupadas_cubiertas | asignadas
+        if clave in ids_slots_aplicables
+    }
+    cubiertos = len(cubiertas_ids)
     sin_cubrir = [
         {
             "fecha": s["fecha"],
@@ -243,8 +251,7 @@ async def generar_plan(
             "franja_nombre": s["franja_nombre"],
         }
         for s in slots_aplicables
-        if (s["fecha"], s["franja_id"]) not in ocupadas_cubiertas
-        and (s["fecha"], s["franja_id"]) not in asignadas
+        if (s["fecha"], s["franja_id"]) not in cubiertas_ids
     ]
 
     asignados_ids = {a["cuadro_id"] for a in asignaciones if (a["fecha"], a["franja_id"]) in asignadas}

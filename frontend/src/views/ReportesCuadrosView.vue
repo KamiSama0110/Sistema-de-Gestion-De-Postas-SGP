@@ -125,6 +125,17 @@
           >
             PDF
           </v-btn>
+
+          <v-btn
+            v-if="datos && !estaVacio"
+            variant="tonal"
+            color="success"
+            prepend-icon="mdi-file-excel-box"
+            :class="mobile ? 'w-100' : ''"
+            @click="exportarExcel"
+          >
+            {{ tab === 'incidencias' ? 'Excel (página)' : 'Excel' }}
+          </v-btn>
         </div>
       </Transition>
     </v-card>
@@ -248,6 +259,7 @@ import { jsPDF } from 'jspdf'
 import { applyPlugin } from 'jspdf-autotable'
 import { reporteCuadroApi } from '../api/reporteCuadro'
 import { normalizeApiError } from '../utils/error'
+import { exportarExcelArchivo } from '../utils/exportExcel'
 import { useToast } from '../composables/useToast'
 import { TIPOS_INCIDENCIA, SEVERIDADES, tipoLabel, severidadLabel, severidadColor } from '../utils/incidencia'
 import { formatFechaHora } from '../utils/formatters'
@@ -697,6 +709,45 @@ watch([severidadFiltro, tipoFiltro], () => {
 onMounted(() => {
   generar()
 })
+
+function notaExcel() {
+  if (tab.value !== 'incidencias') return ''
+  const filtros = []
+  if (severidadFiltro.value) filtros.push(`severidad: ${severidadLabel(severidadFiltro.value)}`)
+  if (tipoFiltro.value) filtros.push(`tipo: ${tipoLabel(tipoFiltro.value)}`)
+  const total = datos.value?.total || 0
+  return [
+    `Solo se exporta la página ${pagina.value} de ${totalPaginas.value}: ` +
+      `${filas.value.length} de ${total} registros.`,
+    filtros.length ? `Filtros aplicados: ${filtros.join(', ')}.` : '',
+    'La exportación completa estará disponible en una versión posterior.',
+  ]
+    .filter(Boolean)
+    .join(' ')
+}
+
+function exportarExcel() {
+  if (!datos.value || estaVacio.value) return
+  const nota = notaExcel()
+  const nombrePeriodo =
+    reporteActivo.value.selector === 'mes'
+      ? `${anio.value}-${String(mes.value).padStart(2, '0')}`
+      : `${desde.value}_${hasta.value}`
+  exportarExcelArchivo({
+    nombreArchivo: `reporte_${tab.value}_${nombrePeriodo}`,
+    titulo: `Reporte: ${reporteActivo.value.label}`,
+    periodo: periodoLabel.value,
+    resumen: resumenChips.value.map((c) => ({ label: c.label, value: c.value })),
+    columnas: columnas.value,
+    filas: filas.value,
+    nota,
+  })
+  toast.success(
+    nota
+      ? `Excel exportado (página ${pagina.value} de ${totalPaginas.value})`
+      : 'Excel exportado',
+  )
+}
 
 function exportarPDF() {
   if (!datos.value) return

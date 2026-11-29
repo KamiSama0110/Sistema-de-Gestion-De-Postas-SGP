@@ -73,6 +73,17 @@
         >
           PDF
         </v-btn>
+
+        <v-btn
+          v-if="datos && !estaVacio"
+          variant="tonal"
+          color="success"
+          prepend-icon="mdi-file-excel-box"
+          :class="mobile ? 'w-100' : ''"
+          @click="exportarExcel"
+        >
+          Excel
+        </v-btn>
       </div>
     </v-card>
 
@@ -126,6 +137,7 @@ import { jsPDF } from 'jspdf'
 import { applyPlugin } from 'jspdf-autotable'
 import { reporteApi } from '../api/reporte'
 import { normalizeApiError } from '../utils/error'
+import { exportarExcelArchivo } from '../utils/exportExcel'
 import { useToast } from '../composables/useToast'
 import { SEVERIDADES, tipoLabel, severidadLabel, severidadColor } from '../utils/incidencia'
 import SkeletonList from '../components/SkeletonList.vue'
@@ -420,6 +432,19 @@ watch([desde, hasta], regenerar)
 onMounted(() => {
   generar()
 })
+
+function exportarExcel() {
+  if (!datos.value || estaVacio.value) return
+  exportarExcelArchivo({
+    nombreArchivo: `reporte_${tab.value}_${desde.value}_${hasta.value}`,
+    titulo: `Reporte: ${reporteActivo.value.label}`,
+    periodo: periodoLabel.value,
+    resumen: resumenChips.value.map((c) => ({ label: c.label, value: c.value })),
+    columnas: columnas.value,
+    filas: filas.value,
+  })
+  toast.success('Excel exportado')
+}
 
 function exportarPDF() {
   if (!datos.value) return

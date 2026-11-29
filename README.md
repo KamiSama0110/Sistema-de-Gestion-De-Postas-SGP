@@ -7,6 +7,8 @@ Dos modulos principales:
 1. **Operativo (ASP):** cargos, ASP, postas y turnos, guardias de ASP con confirmacion de llegada/finalizacion/ausencias, novedades, reportes y auditoria.
 2. **Guardias de Cuadros:** cuadros (con su cuenta de acceso), franjas horarias, feriados, planes mensuales de guardia, generacion automatica, ciclo de vida de las guardias, incidencias, panel del cuadro y reportes.
 
+Los reportes de ambos modulos se pueden exportar a PDF y a Excel (`.xlsx`). La exportacion se genera en el navegador a partir de los datos ya cargados, sin consultas adicionales al backend. En `Incidencias` de cuadros, Excel incluye solo la pagina cargada y lo indica en el archivo; la exportacion completa se anadira mas adelante.
+
 **Backend:** FastAPI + SQLAlchemy 2 (async) + PostgreSQL + Alembic
 **Frontend:** Vue 3 + Vite + Vuetify 3 (Material Design 3) + Pinia + Vue Router
 

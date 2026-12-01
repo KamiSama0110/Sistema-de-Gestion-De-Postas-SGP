@@ -1,150 +1,313 @@
-# Sistema de Gestion de Postas (SGP)
+<div align="center">
 
-Aplicacion web para la gestion de seguridad: **postas, turnos, ASP (Agentes de Seguridad y Proteccion), guardias, novedades, cargos y reportes**, mas el modulo de **Guardias de Cuadros** (planificacion mensual por cuadros con franjas, feriados y generacion automatica).
+<img src="icon.svg" alt="Logo de SGP" width="96" height="96">
 
-Dos modulos principales:
+# Sistema de Gestión de Postas (SGP)
 
-1. **Operativo (ASP):** cargos, ASP, postas y turnos, guardias de ASP con confirmacion de llegada/finalizacion/ausencias, novedades, reportes y auditoria.
-2. **Guardias de Cuadros:** cuadros (con su cuenta de acceso), franjas horarias, feriados, planes mensuales de guardia, generacion automatica, ciclo de vida de las guardias, incidencias, panel del cuadro y reportes.
+Aplicación web para planificar, controlar y reportar las guardias de seguridad de una instalación: postas, turnos, agentes (ASP) y guardias de cuadros.
 
-Los reportes de ambos modulos se pueden exportar a PDF y a Excel (`.xlsx`). La exportacion se genera en el navegador a partir de los datos ya cargados, sin consultas adicionales al backend. En `Incidencias` de cuadros, Excel incluye solo la pagina cargada y lo indica en el archivo; la exportacion completa se anadira mas adelante.
+![Versión](https://img.shields.io/badge/versi%C3%B3n-1.0.0-1565C0?style=flat-square)
+![Estado](https://img.shields.io/badge/estado-en%20desarrollo-E65100?style=flat-square)
+![Idioma](https://img.shields.io/badge/idioma-espa%C3%B1ol-2E7D32?style=flat-square)
 
-**Backend:** FastAPI + SQLAlchemy 2 (async) + PostgreSQL + Alembic
-**Frontend:** Vue 3 + Vite + Vuetify 3 (Material Design 3) + Pinia + Vue Router
+![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat-square&logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-0.136-009688?style=flat-square&logo=fastapi&logoColor=white)
+![SQLAlchemy](https://img.shields.io/badge/SQLAlchemy-2.0%20async-D71F00?style=flat-square&logo=sqlalchemy&logoColor=white)
+![Pydantic](https://img.shields.io/badge/Pydantic-2.13-E92063?style=flat-square&logo=pydantic&logoColor=white)
+![Alembic](https://img.shields.io/badge/Alembic-1.18-6BA81E?style=flat-square)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-13%2B-4169E1?style=flat-square&logo=postgresql&logoColor=white)
+
+![Vue](https://img.shields.io/badge/Vue-3.5-4FC08D?style=flat-square&logo=vuedotjs&logoColor=white)
+![Vite](https://img.shields.io/badge/Vite-8-646CFF?style=flat-square&logo=vite&logoColor=white)
+![Vuetify](https://img.shields.io/badge/Vuetify-4.1-1867C0?style=flat-square&logo=vuetify&logoColor=white)
+![Pinia](https://img.shields.io/badge/Pinia-3-FFD859?style=flat-square&logo=pinia&logoColor=black)
+![Vue Router](https://img.shields.io/badge/Vue%20Router-5-4FC08D?style=flat-square&logo=vuedotjs&logoColor=white)
+![Node.js](https://img.shields.io/badge/Node.js-20.19%2B%20%7C%2022.12%2B-5FA04E?style=flat-square&logo=nodedotjs&logoColor=white)
+![npm](https://img.shields.io/badge/npm-gestor%20de%20paquetes-CB3837?style=flat-square&logo=npm&logoColor=white)
+
+</div>
+
+---
+
+## Contenido
+
+- [Descripción](#descripción)
+- [Funcionalidades](#funcionalidades)
+- [Reglas de negocio](#reglas-de-negocio)
+- [Tecnologías](#tecnologías)
+- [Requisitos](#requisitos)
+- [Instalación y puesta en marcha](#instalación-y-puesta-en-marcha)
+- [Variables de entorno](#variables-de-entorno)
+- [Datos de prueba](#datos-de-prueba)
+- [Roles y permisos](#roles-y-permisos)
+- [API](#api)
+- [Estructura del proyecto](#estructura-del-proyecto)
+- [Comandos útiles](#comandos-útiles)
+- [Estado del proyecto](#estado-del-proyecto)
+
+---
+
+## Descripción
+
+SGP centraliza la operación diaria de seguridad en dos módulos:
+
+| Módulo | Qué gestiona |
+|--------|--------------|
+| **Operativo (ASP)** | Cargos, Agentes de Seguridad y Protección (ASP), postas y sus turnos, guardias diarias con llegada, salida, ausencias y novedades, reportes y auditoría. |
+| **Guardias de cuadros** | Cuadros y sus cuentas de acceso, franjas horarias, feriados, planes mensuales con generación automática y aprobación, ciclo de vida de cada guardia, incidencias y panel propio del cuadro. |
+
+Ambos módulos se integran en un **panel principal** que resume el estado del día, las alertas que requieren acción, los indicadores de los últimos 30 días y el avance del plan de cuadros del mes.
+
+Toda la interfaz y los mensajes del sistema, incluidos los errores de validación del backend, están en español.
+
+---
+
+## Funcionalidades
+
+### Panel principal
+
+- Estado del día de guardias ASP y de cuadros, con indicador neutro de **"Sin llegada registrada"**.
+- **Alertas accionables** que llevan directamente a la vista filtrada correspondiente:
+  - Turnos con **dotación incompleta**: cada turno indica cuántos ASP faltan por planificar e incluye un botón **Planificar** que abre el formulario de guardia ya rellenado.
+  - Guardias **sin cerrar** (más de 24 h después del fin del turno), separadas en *sin llegada* y *sin salida*.
+  - Novedades críticas recientes e incidencias de cuadros **pendientes de seguimiento**.
+- Indicadores de los últimos 30 días: cumplimiento, ausentismo y **ausencias sin justificar**, calculados sobre guardias cerradas.
+- Avance del plan de cuadros del mes: finalizadas, próximas, sin cerrar, incumplidas y canceladas.
+- Botón **Marcar como atendida** para cerrar el seguimiento de una incidencia desde el propio panel.
+
+### Operativo (ASP)
+
+- Catálogo de cargos compartido con cuadros (ámbito `asp`, `cuadro` o `ambos`).
+- Alta y gestión de ASP con estados (activo, suspendido, baja temporal o definitiva).
+- Postas (interior, perimetral, móvil, punto crítico) con turnos configurables y número de ASP requeridos por turno.
+- Guardias diarias: planificar, confirmar llegada con hora exacta, finalizar, marcar ausente (justificada o no) y cancelar.
+- Registro de novedades por guardia con tipo y severidad.
+- Filtro **Sin cerrar** en el listado de guardias.
+- Auditoría automática de cambios con vista de diferencias.
+
+### Guardias de cuadros
+
+- Cuadros con cuenta de acceso propia (rol `cuadro`).
+- Franjas horarias y feriados (con sugerencias automáticas).
+- Planes mensuales: borrador → pendiente de aprobación → aprobado o rechazado, con opción de reabrir.
+- Generación automática de guardias respetando franjas, feriados y el máximo de guardias por cuadro al mes.
+- Ciclo de vida de la guardia: iniciar, finalizar, marcar incumplida o cancelar. Incluye filtro **Sin cerrar**.
+- Incidencias registradas por el propio cuadro o por el administrador, con seguimiento.
+- Panel del cuadro: sus guardias, su planificación mensual y sus incidencias.
+
+### Reportes
+
+| Módulo | Reportes disponibles |
+|--------|----------------------|
+| ASP | Cobertura, ausentismo, horas por ASP, incidencias (novedades) y tardanzas. |
+| Cuadros | Cumplimiento del plan, guardias por cuadro, incidencias, días sin cubrir e incumplimientos. |
+
+Todos los reportes se exportan a **PDF** y **Excel (.xlsx)** directamente desde el navegador. En los reportes paginados, como el de incidencias de cuadros, la exportación incluye todos los registros del período con los filtros aplicados, no solo la página visible.
+
+---
+
+## Reglas de negocio
+
+### Guardias de ASP
+
+| Estado | Significado | ¿Ocupa cupo? | ¿Editable? |
+|--------|-------------|:------------:|:----------:|
+| `planificada` | Asignada, el ASP aún no llegó. | Sí | Sí |
+| `activa` | Llegada confirmada. | Sí | No |
+| `finalizada` | Salida registrada. | Sí | No |
+| `ausente` | El ASP no se presentó (justificada o no). Estado definitivo. | Sí | No |
+| `cancelada` | Guardia anulada. Estado definitivo. | Sí | No |
+
+- **Cupo por turno:** un turno no admite más guardias por día que sus `asp_requeridos`. Las guardias canceladas y ausentes **también ocupan cupo**, porque son definitivas y se conservan para los reportes.
+- **Dotación incompleta:** solo se avisa de turnos que tienen al menos una guardia ese día y aún tienen cupos libres. Un turno sin guardias no genera aviso, porque no todos los turnos funcionan todos los días.
+- **Llegada:** se registra la hora exacta indicada por el administrador. La tardanza se calcula sin minutos de tolerancia.
+- **Sin cerrar:** una guardia `planificada` o `activa` cuyo turno terminó hace más de **24 horas**. Se tienen en cuenta los turnos que cruzan la medianoche.
+- **Cumplimiento y ausentismo:** se calculan sobre las guardias **cerradas** (finalizadas + ausentes), así que siempre suman 100 %. Las guardias aún abiertas se informan aparte como *pendientes no incluidas*. El panel y los reportes usan la misma base.
+
+### Guardias de cuadros
+
+- Solo las guardias de **planes aprobados** cuentan en los indicadores y en las alertas.
+- **Sin cerrar:** la misma regla de 24 horas tras el fin de la franja.
+- **Cumplimiento del plan:** `finalizadas / (finalizadas + incumplidas)`. Las vencidas sin cerrar no se incluyen y se muestran con un enlace al listado filtrado.
+- **Incidencias:** quedan *pendientes de seguimiento* hasta que el administrador las marca como atendidas. Al hacerlo puede añadir las acciones tomadas.
+
+---
+
+## Tecnologías
+
+| Capa | Tecnologías |
+|------|-------------|
+| **Backend** | FastAPI · SQLAlchemy 2.0 (async) · asyncpg · Pydantic v2 · pydantic-settings · Alembic · PyJWT · bcrypt · slowapi |
+| **Frontend** | Vue 3 (Composition API) · Vite · Vuetify 4 (Material Design 3) · Pinia · Vue Router · Axios · jsPDF + jspdf-autotable · SheetJS (xlsx) |
+| **Base de datos** | PostgreSQL con migraciones Alembic |
+| **Herramientas** | npm · FastAPI CLI · ESLint · oxlint · Prettier |
+| **Diseño** | Paleta corporativa azul (`#1565C0`), iconos Material Design Icons, fuente Roboto |
+
+---
 
 ## Requisitos
 
-- Python 3.10+ (backend)
-- Node.js `^20.19.0` o `>=22.12.0` (frontend)
-- PostgreSQL 13+ (base de datos)
-- Yarn (frontend)
+| Herramienta | Versión |
+|-------------|---------|
+| Python | 3.10 o superior |
+| PostgreSQL | 13 o superior |
+| Node.js | `^20.19.0` o `>=22.12.0` |
+| npm | Incluido con Node.js |
 
-## Instalacion
+---
 
-### Backend
+## Instalación y puesta en marcha
+
+### 1. Clonar el repositorio
+
+```bash
+git clone https://github.com/KamiSama0110/Sistema-de-Gestion-De-Postas-SGP.git
+cd Sistema-de-Gestion-De-Postas-SGP
+```
+
+### 2. Base de datos
+
+Crea un usuario y una base de datos en PostgreSQL (los valores coinciden con `.env.example`):
+
+```sql
+CREATE USER sgp_user WITH PASSWORD 'sgp_password';
+CREATE DATABASE sgp_db OWNER sgp_user;
+```
+
+### 3. Backend
 
 ```bash
 cd backend
 python -m venv venv
-source venv/bin/activate
-pip install -r requirements.txt
+source venv/bin/activate          # En Windows: venv\Scripts\activate
+pip install -r requirements.txt   # Incluye fastapi-cli para el comando "fastapi dev"
 ```
 
-Configura las variables de entorno (el archivo `.env` debe estar en `backend/`):
+Configura las variables de entorno. El archivo `.env` debe estar en `backend/`:
 
 ```bash
 cp .env.example .env
-# Editar .env con tus credenciales de DB, SECRET_KEY (min 32) y ADMIN_PASSWORD (min 8)
+# Edita .env: credenciales de la base de datos, SECRET_KEY (mínimo 32 caracteres)
+# y ADMIN_PASSWORD (mínimo 8 caracteres)
 ```
 
-Ejecuta las migraciones:
+Aplica las migraciones y levanta el servidor de desarrollo:
 
 ```bash
 alembic upgrade head
+fastapi dev app/main.py
 ```
 
-**Opcional** — Cargar datos de prueba (recrea las tablas):
+| Recurso | URL |
+|---------|-----|
+| API | `http://localhost:8000/api/v1` |
+| Documentación interactiva (Swagger) | `http://localhost:8000/docs` |
+| Documentación (ReDoc) | `http://localhost:8000/redoc` |
+| Estado del servicio | `http://localhost:8000/health` |
 
-```bash
-python seed.py                    # Dataset completo (ASP + cuadros)
-python seed.py --cuadros-prueba   # Solo 42 cuadros de prueba (prefijo TEST-)
-```
+El usuario administrador se crea automáticamente en el primer arranque a partir de `ADMIN_USERNAME` y `ADMIN_PASSWORD`.
 
-Levanta el servidor de desarrollo (FastAPI con Uvicorn):
+### 4. Frontend
 
-```bash
-uvicorn app.main:app --reload
-```
-
-- API: `http://localhost:8000/api/v1`
-- Documentacion interactiva: `http://localhost:8000/docs` (Swagger) y `http://localhost:8000/redoc`
-- Health check: `http://localhost:8000/health`
-
-El usuario admin se crea automaticamente al iniciar (segun `ADMIN_USERNAME` / `ADMIN_PASSWORD`).
-
-### Frontend
+En otra terminal:
 
 ```bash
 cd frontend
-yarn install
-yarn dev
+npm install
+npm run dev
 ```
 
-El frontend corre en `http://localhost:5173` y consume la API en `VITE_API_URL` (por defecto `http://localhost:8000/api/v1`).
+La aplicación queda disponible en `http://localhost:5173` y consume la API indicada en `VITE_API_URL` (por defecto `http://localhost:8000/api/v1`).
+
+---
+
+## Variables de entorno
+
+Archivo `backend/.env`:
+
+| Variable | Valor por defecto | Descripción |
+|----------|-------------------|-------------|
+| `APP_NAME` | `Sistema de Gestión de Postas` | Nombre de la aplicación. |
+| `APP_VERSION` | `1.0.0` | Versión mostrada en la API. |
+| `DEBUG` | `false` | Modo depuración. |
+| `DB_HOST` / `DB_PORT` / `DB_NAME` | `localhost` / `5432` / `sgp_db` | Conexión a PostgreSQL. |
+| `DB_USER` / `DB_PASSWORD` | `sgp_user` / `sgp_password` | Credenciales de PostgreSQL. |
+| `DATABASE_URL` | *(vacío)* | URL completa. Si se define, tiene prioridad sobre `DB_*`. Admite `postgres://` y convierte `sslmode=` en `ssl=`. |
+| `SECRET_KEY` | *(obligatoria, mín. 32)* | Clave para firmar los JWT. |
+| `ALGORITHM` | `HS256` | Algoritmo de firma de los JWT. |
+| `ACCESS_TOKEN_EXPIRE_MINUTES` | `30` | Duración de la sesión de acceso. |
+| `REFRESH_TOKEN_EXPIRE_DAYS` | `7` | Duración de la sesión de renovación. |
+| `ADMIN_USERNAME` | *(obligatoria)* | Usuario administrador inicial. |
+| `ADMIN_PASSWORD` | *(obligatoria, mín. 8)* | Contraseña del administrador inicial. |
+| `CORS_ORIGINS` | `http://localhost:5173` | Orígenes permitidos, separados por comas. |
+| `SEED_DB` | `false` | Ejecuta el seed al arrancar (útil en entornos de demostración). |
+| `MAX_GUARDIAS_CUADRO_POR_MES` | `1` | Máximo de guardias por cuadro en un mes. |
+
+Frontend (opcional, archivo `frontend/.env`):
+
+| Variable | Valor por defecto | Descripción |
+|----------|-------------------|-------------|
+| `VITE_API_URL` | `http://localhost:8000/api/v1` | URL base de la API. |
+
+---
+
+## Datos de prueba
+
+```bash
+cd backend
+python seed.py                    # Recrea las tablas y carga el conjunto completo (ASP + cuadros)
+python seed.py --cuadros-prueba   # Solo añade 42 cuadros de prueba (CI con prefijo TEST-)
+```
+
+El conjunto completo incluye:
+
+- 23 cargos (6 compartidos y 17 exclusivos de cuadros), 51 cuadros (47 activos), 2 franjas y 24 feriados.
+- 42 ASP (37 activos), 10 postas y 20 turnos.
+- Guardias de ASP de los últimos meses con novedades.
+- 7 planes mensuales de cuadros (pasados, actual y siguiente) con guardias generadas e incidencias.
+
+| Usuario | Contraseña | Rol |
+|---------|------------|-----|
+| `admin` | `admin1234` | admin |
+
+> El sistema solo crea al administrador. Las cuentas de cuadro se crean desde la aplicación (`POST /cuadros/{id}/cuenta`).
+
+---
 
 ## Roles y permisos
 
 | Rol | Acceso |
 |-----|--------|
-| `admin` | Todo el sistema: CRUD operativo, cuadros, planes, reportes y auditoria. |
-| `cuadro` | Solo su panel (`/mis-guardias`, `/mi-planificacion`) y sus propias incidencias. Bloqueado del resto por router (redireccion) y por backend (403). |
+| `admin` | Todo el sistema: panel principal, módulo operativo, cuadros, planes, reportes y auditoría. |
+| `cuadro` | Solo su panel (`/mis-guardias`, `/mi-planificacion`) y sus propias incidencias. El router lo redirige y el backend responde 403 en el resto. |
 
-El rol se lee de la base de datos en cada peticion (no del token).
+El rol se lee de la base de datos en cada petición, no del token.
 
-**Creacion de cuentas de cuadro:** el sistema no las crea solo. El admin primero crea el cuadro con `POST /cuadros` y luego su cuenta de acceso con `POST /cuadros/{id}/cuenta` (usuario y password). Las cuentas que aparecen en el seed son de ejemplo.
+**Cuentas de cuadro:** el administrador crea primero el cuadro (`POST /cuadros`) y después su cuenta de acceso (`POST /cuadros/{id}/cuenta`).
 
-## Variables de entorno (backend)
-
-| Variable | Default | Descripcion |
-|----------|---------|-------------|
-| `APP_NAME` | `Sistema de Gestion de Postas` | Nombre de la app |
-| `APP_VERSION` | `1.0.0` | Version |
-| `DEBUG` | `false` | Modo debug |
-| `DB_HOST` / `DB_PORT` / `DB_NAME` | `localhost` / `5432` / `sgp_db` | Conexion PostgreSQL |
-| `DB_USER` / `DB_PASSWORD` | `sgp_user` / `sgp_password` | Credenciales PostgreSQL |
-| `DATABASE_URL` | (vacio) | URL completa; si se define, tiene prioridad sobre `DB_*`. Formato: `postgresql://usuario:clave@host:5432/base`. Admite prefijo `postgres://` y convierte `sslmode=` a `ssl=` |
-| `SECRET_KEY` | (min 32) | Clave para firmar JWT |
-| `ALGORITHM` | `HS256` | Algoritmo JWT |
-| `ACCESS_TOKEN_EXPIRE_MINUTES` | `30` | Duracion del access token |
-| `REFRESH_TOKEN_EXPIRE_DAYS` | `7` | Duracion del refresh token |
-| `ADMIN_USERNAME` | - | Usuario admin inicial |
-| `ADMIN_PASSWORD` | (min 8) | Password admin inicial |
-| `CORS_ORIGINS` | `http://localhost:5173` | Origenes permitidos (separados por coma) |
-| `SEED_DB` | `false` | Ejecuta el seed al arrancar (util en demos/Render) |
-| `MAX_GUARDIAS_CUADRO_POR_MES` | `1` | Maximo de guardias de un cuadro por mes |
-
-## Datos de prueba (seed)
-
-`python seed.py` recrea las tablas y carga:
-
-- 23 cargos (6 compartidos + 17 exclusivos de cuadros), 51 cuadros (47 activos), 2 franjas, 24 feriados.
-- 42 ASP (37 activos), 10 postas, 20 turnos.
-- Guardias de ASP de los ultimos meses con novedades.
-- 7 planes mensuales de cuadro (pasados + actual + siguiente) con guardias generadas e incidencias.
-
-Cuentas:
-
-| Usuario | Password | Rol |
-|---------|----------|-----|
-| `admin` | `admin1234` | admin |
-
-El unico usuario que crea el sistema es `admin`, y lo hace el backend al levantar (segun `ADMIN_USERNAME` / `ADMIN_PASSWORD`). Las cuentas de cuadro no las crea el sistema: se generan desde la app con `POST /cuadros/{id}/cuenta`.
-
-## Catálogo de cargos compartido
-
-ASP y cuadros usan la misma tabla `cargo`, con un campo `ambito` que controla dónde se ofrece cada cargo en los formularios:
-
-| Ámbito | Dónde se muestra |
-|--------|------------------|
-| `asp` | Solo en el formulario de ASP |
-| `cuadro` | Solo en el formulario de cuadros |
-| `ambos` | En ambos formularios |
-
-`cuadro.cargo_id` es la FK definitiva. La columna de texto `cuadro.cargo` se conserva temporalmente y se escribe en paralelo para no romper clientes antiguos; se eliminará en una release posterior. Los PATCH pueden enviar `cargo_id` o el texto legacy `cargo` como alternativa.
+---
 
 ## API
 
-Todos los endpoints estan bajo `/api/v1`. Autenticacion via Bearer token (JWT).
+Todos los endpoints están bajo `/api/v1` y usan autenticación Bearer (JWT). La documentación completa está en `/docs`.
 
-### Autenticacion
+### Autenticación
 
-| Metodo | Ruta | Rol |
+| Método | Ruta | Rol |
 |--------|------|-----|
-| POST | `/auth/login` | publico |
-| POST | `/auth/refresh` | publico |
+| POST | `/auth/login` | público (máx. 5 intentos por minuto) |
+| POST | `/auth/refresh` | público (máx. 10 por minuto) |
 | POST | `/auth/logout` | autenticado |
 | GET | `/auth/me` | autenticado |
 | PATCH | `/auth/cambiar-contrasena` | autenticado |
+
+### Panel principal
+
+| Método | Ruta | Rol |
+|--------|------|-----|
+| GET | `/dashboard/resumen` | admin |
+
+Devuelve el estado del día, las alertas, los indicadores, la tendencia y las clasificaciones de ASP y cuadros.
 
 ### Operativo (ASP)
 
@@ -155,15 +318,9 @@ Todos los endpoints estan bajo `/api/v1`. Autenticacion via Bearer token (JWT).
 | Postas | `GET/POST /postas`, `GET/PATCH /postas/{id}`, `PATCH /postas/{id}/estado`, `POST /postas/{id}/turnos`, `GET /postas/turnos`, `PATCH /postas/turnos/{id}`, `PATCH /postas/turnos/{id}/estado` | admin |
 | Guardias | `GET/POST /guardias`, `GET/PATCH /guardias/{id}`, `PATCH /guardias/{id}/confirmar-llegada`, `/finalizar`, `/ausente`, `/cancelar`, `GET/POST /guardias/{id}/novedades` | admin |
 | Reportes | `GET /reportes/cobertura`, `/ausentismo`, `/horas-asp`, `/incidencias`, `/tardanzas` | admin |
-| Auditoria | `GET /auditoria`, `GET /auditoria/{id}/diff` | admin |
+| Auditoría | `GET /auditoria`, `GET /auditoria/{id}/diff` | admin |
 
-### Panel principal
-
-| Metodo | Ruta | Rol |
-|--------|------|-----|
-| GET | `/dashboard/resumen` (estado del dia, alertas, indicadores, tendencia y clasificaciones de ASP y cuadros) | admin |
-
-### Guardias de Cuadros
+### Guardias de cuadros
 
 | Recurso | Endpoints | Rol |
 |---------|-----------|-----|
@@ -177,84 +334,102 @@ Todos los endpoints estan bajo `/api/v1`. Autenticacion via Bearer token (JWT).
 
 ### Panel del cuadro
 
-| Metodo | Ruta | Rol |
+| Método | Ruta | Rol |
 |--------|------|-----|
-| GET | `/mis-guardias` | cuadro |
-| GET | `/mis-guardias/{id}`, `/mis-guardias/{id}/incidencias` | cuadro |
+| GET | `/mis-guardias`, `/mis-guardias/{id}`, `/mis-guardias/{id}/incidencias` | cuadro |
 | GET | `/mis-guardias/opciones-incidencia` | cuadro |
 | POST | `/mis-guardias/{id}/incidencias` | cuadro |
 | PATCH | `/mis-incidencias/{id}` | cuadro |
 | GET | `/mi-planificacion?anio=&mes=` | cuadro |
 
-Los listados paginados aceptan `page` y `size` (maximo 100) y devuelven `{ total, page, size, items }`.
+### Convenciones
 
-## Estructura
+- **Paginación:** los listados aceptan `page` y `size` (máximo 100) y devuelven `{ total, page, size, items }`.
+- **Filtro de guardias sin cerrar:** `GET /guardias?sin_cerrar=true` y `GET /guardias-cuadro?sin_cerrar=true` devuelven las guardias planificadas o activas cuyo fin pasó hace más de 24 horas. Se pueden combinar con `estado`.
+- **Seguimiento de incidencias:** `PATCH /incidencias-cuadro/{id}` con `requiere_seguimiento: false` marca la incidencia como atendida.
+- **Errores:** el campo `detail` es un texto o, en errores de validación, una lista de `{ loc, msg, type }`. Todos los mensajes están en español.
+
+---
+
+## Estructura del proyecto
 
 ```
 SGP/
 ├── backend/
 │   ├── app/
-│   │   ├── core/           # config, database, security (JWT + bcrypt), limiter
-│   │   ├── models/         # ORM: Cargo, ASP, Posta, TurnoPosta, Guardia, Novedad,
-│   │   │                   #      Usuario, RefreshToken, AuditLog, Cuadro,
-│   │   │                   #      FranjaCuadro, Feriado, PlanGuardiaCuadro,
-│   │   │                   #      GuardiaCuadro, IncidenciaCuadro
-│   │   ├── schemas/        # Pydantic request/response (paginados)
-│   │   ├── services/       # logica de negocio (async)
-│   │   ├── routers/        # endpoints FastAPI (montados en /api/v1)
-│   │   └── utils/          # helpers compartidos (sql, validators)
-│   ├── alembic/            # migraciones
-│   ├── seed.py             # datos de prueba
+│   │   ├── core/           # Configuración, base de datos, seguridad (JWT + bcrypt),
+│   │   │                   # límite de intentos y mensajes de error en español
+│   │   ├── models/         # Modelos ORM: Cargo, ASP, Posta, TurnoPosta, Guardia, Novedad,
+│   │   │                   # Usuario, RefreshToken, AuditLog, Cuadro, FranjaCuadro,
+│   │   │                   # Feriado, PlanGuardiaCuadro, GuardiaCuadro, IncidenciaCuadro
+│   │   ├── schemas/        # Esquemas Pydantic de entrada y salida
+│   │   ├── services/       # Lógica de negocio (async)
+│   │   ├── routers/        # Endpoints FastAPI montados en /api/v1
+│   │   └── utils/          # Utilidades compartidas (validaciones, regla de cierre de 24 h)
+│   ├── alembic/            # Migraciones
+│   ├── seed.py             # Datos de prueba
 │   └── requirements.txt
 └── frontend/
     └── src/
-        ├── api/            # clientes axios por entidad
-        ├── components/     # GraficoBarras, ReporteResultados, IncidenciaDialog, ...
-        ├── composables/    # useToast, usePagination
-        ├── plugins/        # Vuetify (tema MD3, paleta corporativa)
-        ├── router/         # Vue Router con auth guard por rol
-        ├── stores/         # Pinia (auth)
-        ├── utils/          # error.js, formatters.js, constants.js
-        └── views/          # Inicio de sesión, Panel principal, CRUDs, Cuadros, Planes, Guardias,
-                            # Incidencias, MisGuardias, Reportes
+        ├── api/            # Clientes Axios por entidad
+        ├── components/     # Gráficos, diálogos de incidencias, resultados de reportes...
+        ├── composables/    # useToast
+        ├── plugins/        # Vuetify (tema MD3, paleta corporativa, idioma español)
+        ├── router/         # Rutas con control de acceso por rol
+        ├── stores/         # Pinia (sesión)
+        ├── utils/          # Errores, formatos, constantes y exportación a Excel
+        └── views/          # Inicio de sesión, panel principal, catálogos, guardias,
+                            # cuadros, planes, incidencias, reportes y panel del cuadro
 ```
 
-## Comandos utiles
+---
 
-### Backend
+## Comandos útiles
 
-```bash
-uvicorn app.main:app --reload                      # servidor de desarrollo
-alembic revision --autogenerate -m "descripcion"   # generar migracion
-alembic upgrade head                               # aplicar migraciones
-alembic downgrade base                             # revertir todo
-python seed.py                                     # recrear DB con datos de prueba
-```
+### Backend (desde `backend/`)
 
-### Frontend
+| Comando | Descripción |
+|---------|-------------|
+| `fastapi dev app/main.py` | Servidor de desarrollo con recarga automática (puerto 8000). |
+| `fastapi run app/main.py` | Servidor en modo producción. |
+| `alembic upgrade head` | Aplica todas las migraciones. |
+| `alembic revision --autogenerate -m "descripción"` | Genera una migración nueva. |
+| `alembic downgrade base` | Revierte todas las migraciones. |
+| `python seed.py` | Recrea la base de datos con datos de prueba. |
 
-```bash
-yarn dev          # servidor de desarrollo (5173)
-yarn build        # build de produccion
-yarn lint         # oxlint --fix + eslint --fix
-yarn format       # prettier
-```
+### Frontend (desde `frontend/`)
 
-## Stack tecnico
+| Comando | Descripción |
+|---------|-------------|
+| `npm run dev` | Servidor de desarrollo (puerto 5173). |
+| `npm run build` | Compilación para producción en `dist/`. |
+| `npm run preview` | Sirve localmente la compilación de producción. |
+| `npm run lint` | oxlint y ESLint con corrección automática. |
+| `npm run format` | Formatea el código con Prettier. |
 
-- **Backend:** FastAPI, SQLAlchemy 2.0 (async), Pydantic v2, PyJWT, bcrypt, slowapi (rate limiting), asyncpg, Alembic.
-- **Frontend:** Vue 3 (Composition API), Vuetify 3 (Material Design 3), Pinia, Vue Router, Axios, jsPDF + jspdf-autotable (exportar PDF).
-- **DB:** PostgreSQL con migraciones Alembic.
-- **Tema:** paleta corporativa azul (`#1565C0`), iconos MDI, fuente Roboto.
+---
 
-## Notas
+## Estado del proyecto
 
-- `alembic.ini` tiene una URL fija que se sobreescribe en tiempo de ejecucion desde `settings.DATABASE_URL_RESOLVED` (ver `alembic/env.py`).
-- Fechas sin zona horaria (`Date` / `DateTime`); los turnos que cruzan medianoche se calculan con helpers compartidos.
-- La auditoria de cambios se registra automaticamente via listener de SQLAlchemy (solo `novedad` esta excluida).
+**Versión 1.0.0, en desarrollo activo.** La rama de trabajo actual es `feat/mejoras-sgp`.
 
-## Limitaciones conocidas
+### Completado
 
-- La lista negra de tokens de acceso cerrados y el contador de intentos de login viven en memoria y se pierden al reiniciar el servidor. El token de acceso dura 30 minutos y los refresh tokens sí están en la base de datos.
-- Cambiar `ADMIN_PASSWORD` despues del primer arranque no actualiza la contraseña ya guardada: el admin inicial solo se crea si no existe.
-- Una guardia de cuadro cancelada sigue ocupando su franja y no se puede reasignar ni cuenta como cubierta; se retomara en una version posterior.
+- Módulo operativo de ASP completo: catálogos, guardias, novedades, reportes y auditoría.
+- Módulo de guardias de cuadros: planes mensuales con generación automática y flujo de aprobación, ciclo de vida de las guardias, incidencias y panel del cuadro.
+- Panel principal unificado con alertas accionables y reglas de cálculo coherentes con los reportes.
+- Exportación de reportes a PDF y Excel.
+- Interfaz y mensajes de error del backend completamente en español.
+
+### Limitaciones conocidas
+
+- La lista de sesiones cerradas y el contador de intentos de inicio de sesión se guardan en memoria y se pierden al reiniciar el servidor. Las sesiones de renovación sí se guardan en la base de datos.
+- Cambiar `ADMIN_PASSWORD` después del primer arranque no actualiza la contraseña guardada: el administrador inicial solo se crea si no existe.
+- Una guardia de cuadro cancelada sigue ocupando su franja y no se puede reasignar.
+- La columna de texto `cuadro.cargo` se mantiene temporalmente junto a `cuadro.cargo_id` por compatibilidad y se eliminará en una versión posterior.
+
+### Notas técnicas
+
+- `alembic.ini` contiene una URL fija que se reemplaza en tiempo de ejecución por `settings.DATABASE_URL_RESOLVED` (ver `alembic/env.py`).
+- Las fechas se guardan sin zona horaria (`Date` / `DateTime`). Los turnos que cruzan la medianoche se calculan con utilidades compartidas.
+- La auditoría se registra automáticamente mediante un listener de SQLAlchemy. Solo se excluye la tabla `novedad`.

@@ -477,7 +477,7 @@ function exportarPDF() {
     doc.text('SGP', 14, 11)
     doc.setFontSize(9)
     doc.setFont('helvetica', 'normal')
-    doc.text('Sistema de Gestion de Postas', 14, 17)
+    doc.text('Sistema de Gestión de Postas', 14, 17)
     doc.setFontSize(14)
     doc.setFont('helvetica', 'bold')
     doc.text(`Reporte: ${reporteActivo.value.label}`, 14, 25)
@@ -493,8 +493,8 @@ function exportarPDF() {
     doc.rect(0, pageH - 10, pageW, 10, 'F')
     doc.setFontSize(7)
     doc.setTextColor(...grey)
-    doc.text('SGP - Sistema de Gestion de Postas', 14, pageH - 4)
-    doc.text(`Pagina ${pageNum}`, pageW - 14, pageH - 4, { align: 'right' })
+    doc.text('SGP - Sistema de Gestión de Postas', 14, pageH - 4)
+    doc.text(`Página ${pageNum}`, pageW - 14, pageH - 4, { align: 'right' })
   }
 
   function drawSummaryBoxes(items, startY) {

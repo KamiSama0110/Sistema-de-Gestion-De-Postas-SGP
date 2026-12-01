@@ -121,6 +121,8 @@
             color="error"
             prepend-icon="mdi-file-pdf-box"
             :class="mobile ? 'w-100' : ''"
+            :loading="exportando === 'pdf'"
+            :disabled="!!exportando"
             @click="exportarPDF"
           >
             PDF
@@ -132,9 +134,11 @@
             color="success"
             prepend-icon="mdi-file-excel-box"
             :class="mobile ? 'w-100' : ''"
+            :loading="exportando === 'excel'"
+            :disabled="!!exportando"
             @click="exportarExcel"
           >
-            {{ tab === 'incidencias' ? 'Excel (página)' : 'Excel' }}
+            Excel
           </v-btn>
         </div>
       </Transition>
@@ -344,6 +348,8 @@ const tipoFiltro = ref(null)
 const pagina = ref(1)
 const tamanoPagina = 20
 const cargando = ref(false)
+// 'excel' | 'pdf' mientras se prepara una exportación.
+const exportando = ref('')
 const error = ref('')
 const sinPlanAprobado = ref(false)
 const mensajeSinPlan = ref('No hay un plan aprobado para ese mes')
@@ -466,7 +472,7 @@ const resumenChips = computed(() => {
   if (tab.value === 'incidencias') {
     return [
       { label: 'Total', value: d.total, color: 'warning' },
-      { label: 'Requieren seguimiento', value: d.requieren_seguimiento, color: 'error' },
+      { label: 'Pendientes de seguimiento', value: d.requieren_seguimiento, color: 'error' },
     ]
   }
   if (tab.value === 'dias_sin_cubrir') {
@@ -619,14 +625,51 @@ const filas = computed(() => {
   if (tab.value === 'guardias_por_cuadro') {
     return (d.items || []).map((i) => ({ ...i, ultima_guardia: i.ultima_guardia || '—' }))
   }
-  if (tab.value === 'incidencias') {
-    return (d.items || []).map((i) => ({ ...i, fecha_hora: formatFechaHora(i.fecha_hora) }))
-  }
+  if (tab.value === 'incidencias') return filasIncidencias(d.items)
   if (tab.value === 'dias_sin_cubrir') {
     return (d.dias || []).map((row) => ({ ...row, marca: marcaDia(row) }))
   }
   return (d.items || []).map((i) => ({ ...i, justificada: siNo(i.justificada), motivo: i.motivo || '—' }))
 })
+
+function filasIncidencias(items) {
+  return (items || []).map((i) => ({ ...i, fecha_hora: formatFechaHora(i.fecha_hora) }))
+}
+
+function paramsIncidencias() {
+  return {
+    ...paramsRango(),
+    ...(severidadFiltro.value ? { severidad: severidadFiltro.value } : {}),
+    ...(tipoFiltro.value ? { tipo: tipoFiltro.value } : {}),
+  }
+}
+
+// Tamaño máximo de página que acepta la API.
+const TAMANO_PAGINA_EXPORTACION = 100
+
+/**
+ * Filas a exportar. En incidencias la tabla está paginada, así que se piden
+ * todas las páginas al backend con los mismos filtros; en el resto de
+ * reportes se usan las filas ya cargadas.
+ */
+async function filasParaExportar() {
+  if (tab.value !== 'incidencias') return filas.value
+  const total = datos.value?.total || 0
+  if (total <= filas.value.length) return filas.value
+  const items = []
+  const paginas = Math.ceil(total / TAMANO_PAGINA_EXPORTACION)
+  for (let page = 1; page <= paginas; page++) {
+    const res = await reporteCuadroApi.incidencias({
+      ...paramsIncidencias(),
+      page,
+      size: TAMANO_PAGINA_EXPORTACION,
+    })
+    const lote = res.data?.items || []
+    items.push(...lote)
+    if (lote.length < TAMANO_PAGINA_EXPORTACION) break
+  }
+  return filasIncidencias(items)
+}
 
 function paramsRango() {
   return {
@@ -680,11 +723,9 @@ async function generar() {
       res = await reporteCuadroApi.guardiasPorCuadro(paramsRango())
     } else if (tab.value === 'incidencias') {
       res = await reporteCuadroApi.incidencias({
-        ...paramsRango(),
+        ...paramsIncidencias(),
         page: pagina.value,
         size: tamanoPagina,
-        ...(severidadFiltro.value ? { severidad: severidadFiltro.value } : {}),
-        ...(tipoFiltro.value ? { tipo: tipoFiltro.value } : {}),
       })
     } else {
       res = await reporteCuadroApi.incumplimientos(paramsRango())
@@ -755,19 +796,21 @@ function notaExcel() {
   const filtros = []
   if (severidadFiltro.value) filtros.push(`severidad: ${severidadLabel(severidadFiltro.value)}`)
   if (tipoFiltro.value) filtros.push(`tipo: ${tipoLabel(tipoFiltro.value)}`)
-  const total = datos.value?.total || 0
-  return [
-    `Solo se exporta la página ${pagina.value} de ${totalPaginas.value}: ` +
-      `${filas.value.length} de ${total} registros.`,
-    filtros.length ? `Filtros aplicados: ${filtros.join(', ')}.` : '',
-    'La exportación completa estará disponible en una versión posterior.',
-  ]
-    .filter(Boolean)
-    .join(' ')
+  return filtros.length ? `Filtros aplicados: ${filtros.join(', ')}.` : ''
 }
 
-function exportarExcel() {
-  if (!datos.value || estaVacio.value) return
+async function exportarExcel() {
+  if (!datos.value || estaVacio.value || exportando.value) return
+  exportando.value = 'excel'
+  let filasExportar
+  try {
+    filasExportar = await filasParaExportar()
+  } catch (e) {
+    toast.error(normalizeApiError(e, 'No se pudo preparar la exportación'))
+    return
+  } finally {
+    exportando.value = ''
+  }
   const nota = notaExcel()
   const nombrePeriodo =
     reporteActivo.value.selector === 'mes'
@@ -779,18 +822,26 @@ function exportarExcel() {
     periodo: periodoLabel.value,
     resumen: resumenChips.value.map((c) => ({ label: c.label, value: c.value })),
     columnas: columnas.value,
-    filas: filas.value,
+    filas: filasExportar,
     nota,
   })
   toast.success(
-    tab.value === 'incidencias'
-      ? `Excel exportado (página ${pagina.value} de ${totalPaginas.value})`
-      : 'Excel exportado',
+    tab.value === 'incidencias' ? `Excel exportado (${filasExportar.length} registros)` : 'Excel exportado',
   )
 }
 
-function exportarPDF() {
-  if (!datos.value) return
+async function exportarPDF() {
+  if (!datos.value || exportando.value) return
+  exportando.value = 'pdf'
+  let filasExportar
+  try {
+    filasExportar = await filasParaExportar()
+  } catch (e) {
+    toast.error(normalizeApiError(e, 'No se pudo preparar la exportación'))
+    return
+  } finally {
+    exportando.value = ''
+  }
   const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' })
   const pageW = doc.internal.pageSize.getWidth()
   const pageH = doc.internal.pageSize.getHeight()
@@ -810,7 +861,7 @@ function exportarPDF() {
     doc.text('SGP', 14, 11)
     doc.setFontSize(9)
     doc.setFont('helvetica', 'normal')
-    doc.text('Sistema de Gestion de Postas', 14, 17)
+    doc.text('Sistema de Gestión de Postas', 14, 17)
     doc.setFontSize(14)
     doc.setFont('helvetica', 'bold')
     doc.text(`Reporte: ${reporteActivo.value.label}`, 14, 25)
@@ -826,8 +877,8 @@ function exportarPDF() {
     doc.rect(0, pageH - 10, pageW, 10, 'F')
     doc.setFontSize(7)
     doc.setTextColor(...grey)
-    doc.text('SGP - Sistema de Gestion de Postas', 14, pageH - 4)
-    doc.text(`Pagina ${pageNum}`, pageW - 14, pageH - 4, { align: 'right' })
+    doc.text('SGP - Sistema de Gestión de Postas', 14, pageH - 4)
+    doc.text(`Página ${pageNum}`, pageW - 14, pageH - 4, { align: 'right' })
   }
 
   function drawSummaryBoxes(items, startY) {
@@ -857,7 +908,7 @@ function exportarPDF() {
   )
 
   const head = [columnas.value.map((c) => c.label)]
-  const body = filas.value.map((fila) =>
+  const body = filasExportar.map((fila) =>
     columnas.value.map((col) => {
       const valor = col.fn ? col.fn(fila[col.key]) : fila[col.key]
       return valor == null || valor === '' ? '—' : String(valor)
@@ -907,7 +958,9 @@ function exportarPDF() {
       ? `${anio.value}-${String(mes.value).padStart(2, '0')}`
       : `${desde.value}_${hasta.value}`
   doc.save(`reporte_${tab.value}_${nombrePeriodo}.pdf`)
-  toast.success('PDF exportado')
+  toast.success(
+    tab.value === 'incidencias' ? `PDF exportado (${filasExportar.length} registros)` : 'PDF exportado',
+  )
 }
 </script>
 

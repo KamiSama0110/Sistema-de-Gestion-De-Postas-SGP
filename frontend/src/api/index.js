@@ -32,10 +32,10 @@ let refreshPromise = null
 // Exportada para ser reutilizada por el store (restauración en F5).
 export async function renovarSesion() {
   const refresh = getRefreshToken()
-  if (!refresh) throw new Error('No hay refresh token')
+  if (!refresh) throw new Error('La sesión expiró. Inicie sesión de nuevo')
   const { data } = await api.post('/auth/refresh', { refresh_token: refresh })
   if (!data?.access_token || !data?.refresh_token) {
-    throw new Error('Respuesta de refresh inválida')
+    throw new Error('No se pudo renovar la sesión')
   }
   setAccessToken(data.access_token)
   setRefreshToken(data.refresh_token)

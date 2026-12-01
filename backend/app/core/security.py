@@ -92,24 +92,24 @@ async def get_current_user(
     if not payload:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Token inválido o expirado",
+            detail="La sesión no es válida o expiró. Inicie sesión de nuevo",
         )
     if payload.get("type") != "access":
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Token inválido",
+            detail="La sesión no es válida. Inicie sesión de nuevo",
         )
     jti = payload.get("jti", "")
     if is_token_revoked(jti):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Token revocado",
+            detail="La sesión fue cerrada. Inicie sesión de nuevo",
         )
     username = payload.get("sub")
     if not username:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Token inválido",
+            detail="La sesión no es válida. Inicie sesión de nuevo",
         )
     result = await db.execute(
         select(Usuario).options(selectinload(Usuario.cuadro)).where(Usuario.username == username)

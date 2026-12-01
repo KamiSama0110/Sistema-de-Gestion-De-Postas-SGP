@@ -114,6 +114,13 @@
                 {{ c.label }}: {{ c.value }}
               </v-chip>
             </div>
+            <div
+              v-if="!estaVacio && (tab === 'cobertura' || tab === 'ausentismo')"
+              class="text-caption text-medium-emphasis mt-n3 mb-5"
+            >
+              Porcentajes sobre guardias cerradas (finalizadas + ausentes). Las planificadas o activas aún no
+              tienen resultado y no se incluyen. Cobertura y ausentismo suman 100 %.
+            </div>
 
             <div v-if="barras.length" class="mb-5">
               <div class="text-body-2 font-weight-medium mb-2">{{ barrasTitulo }}</div>
@@ -251,18 +258,20 @@ const resumenChips = computed(() => {
   if (!d) return []
   if (tab.value === 'cobertura') {
     return [
-      { label: 'Cobertura', value: pct(d.cobertura_general), color: d.cobertura_general >= 80 ? 'success' : 'warning' },
-      { label: 'Planificadas', value: num(d.total_planificadas), color: 'primary' },
+      { label: 'Cobertura', value: pct(d.cobertura_general), color: d.cobertura_general == null ? 'grey' : d.cobertura_general >= 80 ? 'success' : 'warning' },
+      { label: 'Cerradas', value: num(d.total_cerradas), color: 'primary' },
       { label: 'Finalizadas', value: num(d.total_finalizadas), color: 'success' },
-      { label: 'Sin cubrir', value: num(d.total_sin_cubrir), color: 'error' },
+      { label: 'Ausentes', value: num(d.total_ausentes), color: 'error' },
+      { label: 'Sin cerrar (no incluidas)', value: num(d.total_pendientes), color: 'grey' },
     ]
   }
   if (tab.value === 'ausentismo') {
     return [
       { label: 'Ausentismo', value: pct(d.porcentaje_ausentismo), color: 'warning' },
       { label: 'Ausencias', value: num(d.total_ausencias), color: 'error' },
-      { label: 'Sin cubrir', value: num(d.guardias_sin_cubrir), color: 'error' },
-      { label: 'Planificadas', value: num(d.total_planificadas), color: 'primary' },
+      { label: 'Sin justificar', value: num(d.total_injustificadas), color: 'error' },
+      { label: 'Cerradas', value: num(d.total_cerradas), color: 'primary' },
+      { label: 'Sin cerrar (no incluidas)', value: num(d.total_pendientes), color: 'grey' },
     ]
   }
   if (tab.value === 'horas_asp') {
@@ -304,7 +313,7 @@ const barras = computed(() => {
         label: p.posta_nombre,
         value: valor,
         porcentaje: valor,
-        color: valor >= 80 ? 'success' : 'warning',
+        color: p.porcentaje_cobertura == null ? 'grey' : valor >= 80 ? 'success' : 'warning',
       }
     })
   }
@@ -344,9 +353,10 @@ const columnas = computed(() => {
   const cols = {
     cobertura: [
       { key: 'posta_nombre', label: 'Posta', primary: true },
-      { key: 'planificadas', label: 'Planificadas', align: 'right' },
+      { key: 'cerradas', label: 'Cerradas', align: 'right' },
       { key: 'finalizadas', label: 'Finalizadas', align: 'right' },
       { key: 'ausentes', label: 'Ausentes', align: 'right' },
+      { key: 'pendientes', label: 'Sin cerrar', align: 'right' },
       { key: 'porcentaje_cobertura', label: 'Cobertura', align: 'right', fn: pct },
     ],
     ausentismo: [

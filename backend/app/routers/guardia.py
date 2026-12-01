@@ -33,11 +33,15 @@ async def listar_guardias(
     estado: Optional[EstadoGuardiaEnum] = None,
     asp_id: IdQuery = None,
     posta_id: IdQuery = None,
+    sin_cerrar: bool = Query(
+        False,
+        description="Solo guardias planificadas o activas cuyo turno terminó hace más de 24 h",
+    ),
     db: AsyncSession = Depends(get_db),
     _: Usuario = Depends(require_admin),
 ):
     return await guardia_service.listar_guardias(
-        db, page, size, fecha, estado, asp_id, posta_id
+        db, page, size, fecha, estado, asp_id, posta_id, sin_cerrar
     )
 
 

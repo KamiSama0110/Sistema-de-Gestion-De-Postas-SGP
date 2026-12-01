@@ -59,7 +59,7 @@
         />
         <v-select
           v-model="filtros.requiere_seguimiento"
-          label="Requiere seguimiento"
+          label="Pendiente de seguimiento"
           :items="seguimientoItems"
           variant="solo-filled"
           density="compact"
@@ -95,7 +95,7 @@
                 </v-chip>
                 <span class="text-body-2 font-weight-medium">{{ tipoLabel(inc.tipo) }}</span>
               </div>
-              <v-chip v-if="inc.requiere_seguimiento" color="warning" variant="tonal" size="x-small" label>Seguimiento</v-chip>
+              <v-chip v-if="inc.requiere_seguimiento" color="warning" variant="tonal" size="x-small" label>Pendiente de seguimiento</v-chip>
             </div>
             <div class="text-body-1 font-weight-medium">{{ inc.cuadro_nombre }}</div>
             <div class="text-body-2 text-medium-emphasis mb-1">{{ formatFechaHora(inc.fecha_hora) }}</div>
@@ -196,7 +196,7 @@
               {{ severidadLabel(detalle.severidad) }}
             </v-chip>
             <v-chip size="small" variant="tonal" label>{{ tipoLabel(detalle.tipo) }}</v-chip>
-            <v-chip v-if="detalle.requiere_seguimiento" color="warning" variant="tonal" size="small" label>Seguimiento</v-chip>
+            <v-chip v-if="detalle.requiere_seguimiento" color="warning" variant="tonal" size="small" label>Pendiente de seguimiento</v-chip>
           </div>
           <v-row dense>
             <v-col cols="12"><div class="detalle-label">Descripción</div><div class="detalle-value pre-wrap">{{ detalle.descripcion }}</div></v-col>
@@ -214,6 +214,16 @@
         <v-card-actions class="pa-5 pt-0">
           <v-spacer />
           <v-btn variant="text" class="text-none text-body-1" @click="dialogDetalle = false">Cerrar</v-btn>
+          <v-btn
+            v-if="detalle?.requiere_seguimiento"
+            color="success"
+            variant="tonal"
+            class="text-none text-body-1"
+            prepend-icon="mdi-check"
+            @click="atenderDesdeDetalle"
+          >
+            Marcar como atendida
+          </v-btn>
           <v-btn color="primary" class="text-none text-body-1" prepend-icon="mdi-pencil-outline" @click="editarDesdeDetalle">
             Editar
           </v-btn>
@@ -228,6 +238,8 @@
       :opciones="opciones"
       @saved="onSaved"
     />
+
+    <MarcarAtendidaDialog v-model="dialogAtendida" :incidencia="incidenciaAtendida" @saved="onSaved" />
   </div>
 </template>
 
@@ -245,6 +257,7 @@ import { formatFechaHora } from '../utils/formatters'
 import { SEVERIDADES, TIPOS_INCIDENCIA, severidadColor, severidadLabel, tipoLabel } from '../utils/incidencia'
 import SkeletonList from '../components/SkeletonList.vue'
 import IncidenciaDialog from '../components/IncidenciaDialog.vue'
+import MarcarAtendidaDialog from '../components/MarcarAtendidaDialog.vue'
 
 const toast = useToast()
 const { mobile, xs } = useDisplay()
@@ -278,6 +291,8 @@ const detalle = ref(null)
 const dialogIncidencia = ref(false)
 const incidenciaEditando = ref(null)
 const opciones = ref({ postas: [], asp: [] })
+const dialogAtendida = ref(false)
+const incidenciaAtendida = ref(null)
 
 const totalPaginas = computed(() => Math.max(1, Math.ceil(total.value / tamanoPagina.value)))
 
@@ -377,6 +392,12 @@ function editarDesdeDetalle() {
   incidenciaEditando.value = detalle.value
   dialogDetalle.value = false
   dialogIncidencia.value = true
+}
+
+function atenderDesdeDetalle() {
+  incidenciaAtendida.value = detalle.value
+  dialogDetalle.value = false
+  dialogAtendida.value = true
 }
 
 async function onSaved() {

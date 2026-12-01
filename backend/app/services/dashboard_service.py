@@ -12,7 +12,7 @@ de validaciones del backend (``datetime.now()`` / ``date.today()``).
 from collections import defaultdict
 from datetime import date, datetime, timedelta
 
-from sqlalchemy import and_, func, or_, select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -52,9 +52,13 @@ from app.schemas.dashboard import (
 from app.services.guardia_cuadro_service import _construir_intervalo_franja
 from app.services.guardia_service import calcular_tardanza, construir_intervalo_turno
 from app.services.reporte_cuadro_service import _clasificar_guardias, _slots_y_feriados
+from app.utils.cierre import (
+    ESTADOS_ABIERTOS_CUADRO,
+    condicion_asp_sin_cerrar,
+    condicion_cuadro_sin_cerrar,
+    vencida,
+)
 
-# Minutos de gracia antes de considerar que una guardia "debió empezar".
-TOLERANCIA_LLEGADA_MIN = 15
 DIAS_PERIODO = 30
 DIAS_TENDENCIA = 14
 DIAS_RANKING_CUADROS = 90
@@ -143,17 +147,16 @@ async def _resumen_asp(db: AsyncSession, hoy: date, ahora: datetime) -> Dashboar
     )
 
     hoy_por_estado = {e.value: 0 for e in EstadoGuardiaEnum}
-    asignados_por_turno: dict[int, int] = defaultdict(int)
+    # Por turno: guardias de hoy en cualquier estado. Canceladas y ausentes
+    # ocupan cupo igual que el resto (mismo criterio que crear_guardia).
+    guardias_por_turno: dict[int, int] = defaultdict(int)
     guardias_hoy: list[GuardiaAspHoy] = []
     for g in guardias:
         hoy_por_estado[g.estado.value] += 1
         turno = g.turno_posta
-        if g.estado != EstadoGuardiaEnum.cancelada:
-            asignados_por_turno[g.turno_posta_id] += 1
+        guardias_por_turno[g.turno_posta_id] += 1
         inicio, _ = construir_intervalo_turno(g.fecha, turno)
-        retrasada = g.estado == EstadoGuardiaEnum.planificada and ahora > inicio + timedelta(
-            minutes=TOLERANCIA_LLEGADA_MIN
-        )
+        sin_llegada = g.estado == EstadoGuardiaEnum.planificada and ahora >= inicio
         tardanza = (
             calcular_tardanza(turno, g.hora_inicio_real, g.fecha) if g.hora_inicio_real else None
         )
@@ -169,46 +172,58 @@ async def _resumen_asp(db: AsyncSession, hoy: date, ahora: datetime) -> Dashboar
                 hora_fin=_hhmm(turno.hora_fin),
                 estado=g.estado.value,
                 tardanza_minutos=tardanza or None,
-                retrasada=retrasada,
+                sin_llegada=sin_llegada,
             )
         )
 
     # Primero lo que requiere acción, luego por horario.
     prioridad_estado = {"activa": 1, "planificada": 2, "ausente": 3, "finalizada": 4, "cancelada": 5}
     guardias_hoy.sort(
-        key=lambda x: (0 if x.retrasada else prioridad_estado.get(x.estado, 9), x.hora_inicio, x.asp_nombre)
+        key=lambda x: (0 if x.sin_llegada else prioridad_estado.get(x.estado, 9), x.hora_inicio, x.asp_nombre)
     )
 
-    dotacion_incompleta = [
-        DotacionIncompleta(
-            turno_id=t.id,
-            posta_nombre=t.posta.nombre,
-            turno_nombre=t.nombre,
-            horario=f"{_hhmm(t.hora_inicio)} - {_hhmm(t.hora_fin)}",
-            requeridos=t.asp_requeridos,
-            asignados=asignados_por_turno.get(t.id, 0),
-        )
-        for t in turnos_activos_rows
-        if asignados_por_turno.get(t.id, 0) < (t.asp_requeridos or 1)
-    ]
-    dotacion_incompleta.sort(key=lambda d: (d.asignados - d.requeridos, d.posta_nombre))
-
-    # Guardias de días anteriores que siguen abiertas (falta registrar llegada/salida).
-    ayer = hoy - timedelta(days=1)
-    pendientes_cierre = (
-        await db.execute(
-            select(func.count())
-            .select_from(Guardia)
-            .join(TurnoPosta)
-            .where(
-                Guardia.estado.in_([EstadoGuardiaEnum.planificada, EstadoGuardiaEnum.activa]),
-                or_(
-                    Guardia.fecha < ayer,
-                    and_(Guardia.fecha == ayer, TurnoPosta.cruza_medianoche.is_(False)),
-                ),
+    # Dotación incompleta: solo turnos que hoy se usan (tienen al menos una
+    # guardia) y aún tienen cupos libres que se pueden planificar. Canceladas
+    # y ausentes ocupan cupo, así que no generan aviso.
+    # Un turno sin guardias no es un problema: simplemente no se planificó.
+    dotacion_incompleta = []
+    for t in turnos_activos_rows:
+        asignados = guardias_por_turno.get(t.id, 0)
+        requeridos = t.asp_requeridos or 1
+        if asignados == 0 or asignados >= requeridos:
+            continue
+        dotacion_incompleta.append(
+            DotacionIncompleta(
+                turno_id=t.id,
+                posta_id=t.posta_id,
+                posta_nombre=t.posta.nombre,
+                turno_nombre=t.nombre,
+                horario=f"{_hhmm(t.hora_inicio)} - {_hhmm(t.hora_fin)}",
+                requeridos=requeridos,
+                asignados=asignados,
+                por_planificar=requeridos - asignados,
             )
         )
-    ).scalar() or 0
+    # Primero los turnos a los que les faltan más ASP.
+    dotacion_incompleta.sort(
+        key=lambda d: (d.asignados - d.requeridos, d.posta_nombre, d.horario)
+    )
+
+    # Guardias sin cerrar: siguen planificadas o activas y su turno terminó
+    # hace más de 24 h. Misma regla que el filtro ``sin_cerrar`` de /guardias.
+    sin_cerrar_por_estado = dict(
+        (
+            await db.execute(
+                select(Guardia.estado, func.count())
+                .select_from(Guardia)
+                .join(TurnoPosta, TurnoPosta.id == Guardia.turno_posta_id)
+                .where(condicion_asp_sin_cerrar(ahora))
+                .group_by(Guardia.estado)
+            )
+        ).all()
+    )
+    sin_cerrar_sin_llegada = sin_cerrar_por_estado.get(EstadoGuardiaEnum.planificada, 0)
+    sin_cerrar_sin_salida = sin_cerrar_por_estado.get(EstadoGuardiaEnum.activa, 0)
 
     # Periodo móvil (últimos 30 días)
     desde = hoy - timedelta(days=DIAS_PERIODO - 1)
@@ -247,10 +262,27 @@ async def _resumen_asp(db: AsyncSession, hoy: date, ahora: datetime) -> Dashboar
         if g.hora_fin_real:
             horas += max(0.0, (g.hora_fin_real - g.hora_inicio_real).total_seconds() / 3600)
 
+    aus_injustificadas = (
+        await db.execute(
+            select(func.count())
+            .select_from(Guardia)
+            .where(
+                Guardia.fecha >= desde,
+                Guardia.fecha <= hoy,
+                Guardia.estado == EstadoGuardiaEnum.ausente,
+                func.coalesce(Guardia.motivo_ausencia, "") == "",
+            )
+        )
+    ).scalar() or 0
+
+    # Cumplimiento y ausentismo se calculan sobre guardias cerradas
+    # (finalizadas + ausentes) y suman 100 %. Es la misma base que los
+    # reportes de cobertura y ausentismo.
     fin_p = conteo_periodo["finalizada"]
     aus_p = conteo_periodo["ausente"]
     can_p = conteo_periodo["cancelada"]
     total_p = sum(conteo_periodo.values()) - can_p
+    cerradas_p = fin_p + aus_p
     periodo = ResumenPeriodoAsp(
         desde=desde,
         hasta=hoy,
@@ -259,8 +291,10 @@ async def _resumen_asp(db: AsyncSession, hoy: date, ahora: datetime) -> Dashboar
         ausentes=aus_p,
         canceladas=can_p,
         pendientes=conteo_periodo["planificada"] + conteo_periodo["activa"],
-        porcentaje_cumplimiento=_pct(fin_p, fin_p + aus_p),
-        porcentaje_ausentismo=_pct(aus_p, total_p),
+        cerradas=cerradas_p,
+        ausencias_injustificadas=aus_injustificadas,
+        porcentaje_cumplimiento=_pct(fin_p, cerradas_p),
+        porcentaje_ausentismo=_pct(aus_p, cerradas_p),
         tardanzas=len(tardanzas),
         tardanza_promedio=round(sum(tardanzas) / len(tardanzas), 1) if tardanzas else None,
         horas_trabajadas=round(horas, 1),
@@ -379,10 +413,12 @@ async def _resumen_asp(db: AsyncSession, hoy: date, ahora: datetime) -> Dashboar
         hoy_por_estado=hoy_por_estado,
         hoy_total=len(guardias) - hoy_por_estado["cancelada"],
         hoy_presentes=hoy_por_estado["activa"] + hoy_por_estado["finalizada"],
-        hoy_retrasadas=sum(1 for g in guardias_hoy if g.retrasada),
+        hoy_sin_llegada=sum(1 for g in guardias_hoy if g.sin_llegada),
         guardias_hoy=guardias_hoy,
         dotacion_incompleta=dotacion_incompleta,
-        pendientes_cierre=pendientes_cierre,
+        pendientes_cierre=sin_cerrar_sin_llegada + sin_cerrar_sin_salida,
+        sin_cerrar_sin_llegada=sin_cerrar_sin_llegada,
+        sin_cerrar_sin_salida=sin_cerrar_sin_salida,
         periodo=periodo,
         postas_menor_cumplimiento=postas_menor,
         asp_mas_ausencias=asp_mas_ausencias,
@@ -406,7 +442,7 @@ async def _get_plan(db: AsyncSession, anio: int, mes: int) -> PlanGuardiaCuadro 
 
 
 async def _resumen_plan(
-    db: AsyncSession, anio: int, mes: int, hoy: date
+    db: AsyncSession, anio: int, mes: int, hoy: date, ahora: datetime
 ) -> tuple[PlanResumen, PlanGuardiaCuadro | None, list, list]:
     """Devuelve el resumen del plan, el plan, los slots sin cubrir y las guardias en slot."""
     plan = await _get_plan(db, anio, mes)
@@ -439,10 +475,23 @@ async def _resumen_plan(
     )
     en_slot, cubiertos, sin_cubrir, _ = _clasificar_guardias(slots, guardias)
     conteos = {e: 0 for e in EstadoGuardiaCuadroEnum}
+    # Pendientes vencidas: su franja terminó hace más de 24 h y nadie registró
+    # el resultado. No entran en el cumplimiento, pero se informan para que el
+    # porcentaje no parezca mejor de lo que es. Solo en planes aprobados, igual
+    # que el filtro ``sin_cerrar`` de /guardias-cuadro.
+    aprobado = plan.estado == EstadoPlanGuardiaEnum.aprobado
+    sin_cerrar = 0
     for g in en_slot:
         conteos[g.estado] += 1
+        if (
+            aprobado
+            and g.estado in ESTADOS_ABIERTOS_CUADRO
+            and vencida(_construir_intervalo_franja(g.fecha, g.franja)[1], ahora)
+        ):
+            sin_cerrar += 1
     fin = conteos[EstadoGuardiaCuadroEnum.finalizada]
     inc = conteos[EstadoGuardiaCuadroEnum.incumplida]
+    pendientes = conteos[EstadoGuardiaCuadroEnum.planificada] + conteos[EstadoGuardiaCuadroEnum.activa]
     return (
         PlanResumen(
             id=plan.id,
@@ -457,6 +506,8 @@ async def _resumen_plan(
             finalizadas=fin,
             incumplidas=inc,
             canceladas=conteos[EstadoGuardiaCuadroEnum.cancelada],
+            sin_cerrar=sin_cerrar,
+            proximas=pendientes - sin_cerrar,
             porcentaje_cobertura=round(min(100.0, cubiertos / len(slots) * 100), 1) if slots else None,
             porcentaje_cumplimiento=_pct(fin, fin + inc),
             dias_para_inicio=dias_para_inicio if dias_para_inicio > 0 else None,
@@ -484,9 +535,11 @@ async def _resumen_cuadros(db: AsyncSession, hoy: date, ahora: datetime) -> Dash
         )
     ).scalar() or 0
 
-    plan_actual, plan, sin_cubrir_mes, en_slot = await _resumen_plan(db, hoy.year, hoy.month, hoy)
+    plan_actual, plan, sin_cubrir_mes, en_slot = await _resumen_plan(
+        db, hoy.year, hoy.month, hoy, ahora
+    )
     sig_anio, sig_mes = _mes_siguiente(hoy.year, hoy.month)
-    plan_siguiente, _, _, _ = await _resumen_plan(db, sig_anio, sig_mes, hoy)
+    plan_siguiente, _, _, _ = await _resumen_plan(db, sig_anio, sig_mes, hoy, ahora)
 
     cuadros_con_guardia = {
         g.cuadro_id for g in en_slot if g.estado != EstadoGuardiaCuadroEnum.cancelada
@@ -533,8 +586,8 @@ async def _resumen_cuadros(db: AsyncSession, hoy: date, ahora: datetime) -> Dash
                 estado=g.estado.value,
                 inicio_real=g.inicio_real,
                 fin_real=g.fin_real,
-                retrasada=g.estado == EstadoGuardiaCuadroEnum.planificada
-                and ahora > inicio + timedelta(minutes=TOLERANCIA_LLEGADA_MIN),
+                sin_llegada=g.estado == EstadoGuardiaCuadroEnum.planificada
+                and ahora >= inicio,
                 incidencias=len(g.incidencias),
             )
         )
@@ -563,28 +616,22 @@ async def _resumen_cuadros(db: AsyncSession, hoy: date, ahora: datetime) -> Dash
                     )
                 )
 
-    # Guardias de días anteriores todavía abiertas
-    abiertas = (
+    # Guardias sin cerrar: franja terminada hace más de 24 h y todavía
+    # planificada o activa. Misma regla que el filtro ``sin_cerrar``.
+    sin_cerrar_por_estado = dict(
         (
             await db.execute(
-                select(GuardiaCuadro)
-                .join(PlanGuardiaCuadro)
-                .where(
-                    _solo_aprobados(),
-                    GuardiaCuadro.fecha <= hoy,
-                    GuardiaCuadro.estado.in_(
-                        [EstadoGuardiaCuadroEnum.planificada, EstadoGuardiaCuadroEnum.activa]
-                    ),
-                )
-                .options(selectinload(GuardiaCuadro.franja))
+                select(GuardiaCuadro.estado, func.count())
+                .select_from(GuardiaCuadro)
+                .join(FranjaCuadro, FranjaCuadro.id == GuardiaCuadro.franja_id)
+                .join(PlanGuardiaCuadro, PlanGuardiaCuadro.id == GuardiaCuadro.plan_id)
+                .where(condicion_cuadro_sin_cerrar(ahora))
+                .group_by(GuardiaCuadro.estado)
             )
-        )
-        .scalars()
-        .all()
+        ).all()
     )
-    pendientes_cierre = sum(
-        1 for g in abiertas if _construir_intervalo_franja(g.fecha, g.franja)[1] < ahora
-    )
+    sin_cerrar_sin_llegada = sin_cerrar_por_estado.get(EstadoGuardiaCuadroEnum.planificada, 0)
+    sin_cerrar_sin_salida = sin_cerrar_por_estado.get(EstadoGuardiaCuadroEnum.activa, 0)
 
     # Incidencias del periodo y pendientes de seguimiento
     desde = hoy - timedelta(days=DIAS_PERIODO - 1)
@@ -723,7 +770,9 @@ async def _resumen_cuadros(db: AsyncSession, hoy: date, ahora: datetime) -> Dash
         feriado_hoy=feriado_hoy,
         guardias_hoy=guardias_hoy,
         slots_hoy_sin_cubrir=slots_hoy_sin_cubrir,
-        pendientes_cierre=pendientes_cierre,
+        pendientes_cierre=sin_cerrar_sin_llegada + sin_cerrar_sin_salida,
+        sin_cerrar_sin_llegada=sin_cerrar_sin_llegada,
+        sin_cerrar_sin_salida=sin_cerrar_sin_salida,
         plan_actual=plan_actual,
         plan_siguiente=plan_siguiente,
         incidencias_periodo=sum(por_sev.values()),
@@ -845,14 +894,6 @@ def _alertas(asp: DashboardAsp, cuadros: DashboardCuadros, hoy: date) -> list[Al
     add = alertas.append
 
     # --- ASP
-    if asp.hoy_retrasadas:
-        n = asp.hoy_retrasadas
-        add(AlertaDashboard(
-            nivel="error", modulo="asp", cantidad=n,
-            titulo=f"{n} {_plural(n, 'guardia')} de ASP sin confirmar llegada",
-            detalle=f"El turno empezó hace más de {TOLERANCIA_LLEGADA_MIN} min y no se ha registrado la llegada.",
-            ruta="guardias", query={"fecha": hoy.isoformat(), "estado": "planificada"},
-        ))
     criticas = [n for n in asp.novedades_graves if n.severidad == "critica"]
     if criticas:
         n = len(criticas)
@@ -864,21 +905,36 @@ def _alertas(asp: DashboardAsp, cuadros: DashboardCuadros, hoy: date) -> list[Al
         ))
     if asp.dotacion_incompleta:
         n = len(asp.dotacion_incompleta)
-        faltan = sum(d.requeridos - d.asignados for d in asp.dotacion_incompleta)
-        nombres = ", ".join(sorted({d.posta_nombre for d in asp.dotacion_incompleta})[:3])
+        faltan = sum(d.por_planificar for d in asp.dotacion_incompleta)
+        # Postas en el mismo orden que la lista del dashboard (más faltantes primero).
+        postas: list[str] = []
+        for d in asp.dotacion_incompleta:
+            if d.posta_nombre not in postas:
+                postas.append(d.posta_nombre)
         add(AlertaDashboard(
             nivel="warning", modulo="asp", cantidad=n,
             titulo=f"{n} {_plural(n, 'turno')} con dotación incompleta hoy",
-            detalle=f"Faltan {faltan} ASP por asignar. Postas: {nombres}{'…' if n > 3 else ''}",
-            ruta="guardias", query={"fecha": hoy.isoformat()},
+            detalle=(
+                f"Faltan {faltan} ASP por planificar. "
+                f"Postas: {', '.join(postas[:3])}{'…' if len(postas) > 3 else ''}"
+            ),
+            ancla="dotacion-incompleta",
         ))
-    if asp.pendientes_cierre:
-        n = asp.pendientes_cierre
+    if asp.sin_cerrar_sin_llegada:
+        n = asp.sin_cerrar_sin_llegada
         add(AlertaDashboard(
             nivel="warning", modulo="asp", cantidad=n,
-            titulo=f"{n} {_plural(n, 'guardia')} de ASP de días anteriores sin cerrar",
-            detalle="Siguen como planificadas o activas: registre finalización o ausencia.",
-            ruta="guardias", query={"estado": "planificada"},
+            titulo=f"{n} {_plural(n, 'guardia')} de ASP sin llegada registrada",
+            detalle="El turno terminó hace más de 24 h y sigue planificada: confirme la llegada o márquela ausente.",
+            ruta="guardias", query={"sin_cerrar": "1", "estado": "planificada"},
+        ))
+    if asp.sin_cerrar_sin_salida:
+        n = asp.sin_cerrar_sin_salida
+        add(AlertaDashboard(
+            nivel="warning", modulo="asp", cantidad=n,
+            titulo=f"{n} {_plural(n, 'guardia')} de ASP sin salida registrada",
+            detalle="El turno terminó hace más de 24 h y sigue activa: registre la finalización.",
+            ruta="guardias", query={"sin_cerrar": "1", "estado": "activa"},
         ))
 
     # --- Cuadros
@@ -907,29 +963,28 @@ def _alertas(asp: DashboardAsp, cuadros: DashboardCuadros, hoy: date) -> list[Al
             detalle=f"Sin cubrir: {franjas}.",
             ruta="plan-cuadro-detalle", params={"id": str(pa.id)},
         ))
-    retrasadas = [g for g in cuadros.guardias_hoy if g.retrasada]
-    if retrasadas:
-        n = len(retrasadas)
+    if cuadros.sin_cerrar_sin_llegada:
+        n = cuadros.sin_cerrar_sin_llegada
         add(AlertaDashboard(
             nivel="warning", modulo="cuadros", cantidad=n,
-            titulo=f"{n} {_plural(n, 'cuadro')} de guardia sin marcar llegada",
-            detalle=", ".join(f"{g.cuadro_nombre} ({g.franja_nombre})" for g in retrasadas[:3]),
-            ruta="operativo-cuadro",
-            query={"guardia_id": str(retrasadas[0].id)} if n == 1 else {"periodo": "hoy", "estado": "planificada"},
+            titulo=f"{n} {_plural(n, 'guardia')} de cuadros sin llegada registrada",
+            detalle="La franja terminó hace más de 24 h y sigue planificada: registre el inicio o el incumplimiento.",
+            ruta="operativo-cuadro", query={"sin_cerrar": "1", "estado": "planificada"},
         ))
-    if cuadros.pendientes_cierre:
-        n = cuadros.pendientes_cierre
+    if cuadros.sin_cerrar_sin_salida:
+        n = cuadros.sin_cerrar_sin_salida
         add(AlertaDashboard(
             nivel="warning", modulo="cuadros", cantidad=n,
-            titulo=f"{n} {_plural(n, 'guardia')} de cuadros ya terminadas sin cerrar",
-            detalle="Marque la salida o el incumplimiento para que los reportes sean exactos.",
-            ruta="operativo-cuadro", query={"periodo": "mes"},
+            titulo=f"{n} {_plural(n, 'guardia')} de cuadros sin salida registrada",
+            detalle="La franja terminó hace más de 24 h y sigue activa: registre la finalización.",
+            ruta="operativo-cuadro", query={"sin_cerrar": "1", "estado": "activa"},
         ))
     if cuadros.incidencias_seguimiento_total:
         n = cuadros.incidencias_seguimiento_total
         add(AlertaDashboard(
             nivel="warning", modulo="cuadros", cantidad=n,
-            titulo=f"{n} {_plural(n, 'incidencia')} de cuadros requieren seguimiento",
+            titulo=f"{n} {_plural(n, 'incidencia')} de cuadros {_plural(n, 'pendiente')} de seguimiento",
+            detalle="Márquelas como atendidas cuando se hayan resuelto.",
             ruta="incidencias-cuadro", query={"seguimiento": "1"},
         ))
     if (

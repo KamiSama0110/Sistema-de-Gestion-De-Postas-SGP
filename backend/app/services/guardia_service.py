@@ -20,6 +20,7 @@ from app.schemas.guardia import (
     NovedadCreate,
 )
 from app.services.posta_service import get_turno_by_id
+from app.utils.cierre import condicion_asp_sin_cerrar
 
 
 def strip_timezone(dt: datetime) -> datetime:
@@ -151,10 +152,15 @@ async def listar_guardias(
     estado: EstadoGuardiaEnum | None = None,
     asp_id: int | None = None,
     posta_id: int | None = None,
+    sin_cerrar: bool = False,
 ) -> dict:
     query = select(Guardia).options(
         selectinload(Guardia.turno_posta),
     )
+    if posta_id or sin_cerrar:
+        query = query.join(TurnoPosta, TurnoPosta.id == Guardia.turno_posta_id)
+    if sin_cerrar:
+        query = query.where(condicion_asp_sin_cerrar())
     if fecha:
         query = query.where(Guardia.fecha == fecha)
     if estado:
@@ -162,7 +168,7 @@ async def listar_guardias(
     if asp_id:
         query = query.where(Guardia.asp_id == asp_id)
     if posta_id:
-        query = query.join(TurnoPosta).where(TurnoPosta.posta_id == posta_id)
+        query = query.where(TurnoPosta.posta_id == posta_id)
 
     total_result = await db.execute(select(func.count()).select_from(query.subquery()))
     total = total_result.scalar()
@@ -234,18 +240,20 @@ async def crear_guardia(db: AsyncSession, datos: GuardiaCreate) -> Guardia:
         select(TurnoPosta).where(TurnoPosta.id == turno.id).with_for_update()
     )
 
+    # Todas las guardias ocupan cupo, incluidas canceladas y ausentes: son
+    # estados definitivos (quedan para reportes) y no liberan el puesto.
     count_q = select(func.count()).where(
         Guardia.turno_posta_id == turno.id,
         Guardia.fecha == datos.fecha,
-        Guardia.estado != EstadoGuardiaEnum.cancelada,
     )
     count_result = await db.execute(count_q)
     guardias_existentes = count_result.scalar() or 0
     if guardias_existentes >= turno.asp_requeridos:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"El turno ya tiene {guardias_existentes} guardias asignadas "
-            f"(máximo permitido: {turno.asp_requeridos})",
+            detail=f"El turno ya tiene {guardias_existentes} guardias ese día "
+            f"(máximo permitido: {turno.asp_requeridos}). "
+            "Las guardias canceladas o ausentes también ocupan cupo",
         )
 
     await validar_conflictos_guardia(db, datos.asp_id, turno, datos.fecha)
@@ -425,10 +433,10 @@ async def actualizar_guardia(
 ) -> Guardia:
     guardia = await get_guardia_by_id(db, guardia_id)
 
-    if guardia.estado in (EstadoGuardiaEnum.activa, EstadoGuardiaEnum.finalizada):
+    if guardia.estado != EstadoGuardiaEnum.planificada:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="No se puede modificar una guardia en estado activa o finalizada",
+            detail=f"No se puede modificar una guardia en estado {guardia.estado.value}",
         )
 
     update_data = datos.model_dump(exclude_unset=True)

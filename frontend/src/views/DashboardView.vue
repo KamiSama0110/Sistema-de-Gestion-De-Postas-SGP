@@ -80,7 +80,7 @@
                 type="button"
                 class="alerta-item sgp-focus-ring"
                 :class="`alerta-${a.nivel}`"
-                :disabled="!a.ruta"
+                :disabled="!a.ruta && !a.ancla"
                 @click="irAlerta(a)"
               >
                 <v-icon :icon="ICONO_NIVEL[a.nivel]" :color="a.nivel" size="20" class="mt-1" />
@@ -93,7 +93,12 @@
                     {{ a.detalle }}
                   </div>
                 </div>
-                <v-icon v-if="a.ruta" icon="mdi-chevron-right" size="20" class="text-medium-emphasis mt-1" />
+                <v-icon
+                  v-if="a.ruta || a.ancla"
+                  :icon="a.ancla ? 'mdi-chevron-down' : 'mdi-chevron-right'"
+                  size="20"
+                  class="text-medium-emphasis mt-1"
+                />
               </button>
               <v-btn
                 v-if="alertas.length > LIMITE_ALERTAS"
@@ -201,13 +206,13 @@
                         <td class="text-medium-emphasis mono">{{ g.hora_inicio }} - {{ g.hora_fin }}</td>
                         <td>
                           <v-chip
-                            :color="g.retrasada ? 'error' : estadoAsp(g.estado).color"
+                            :color="g.sin_llegada ? 'blue-grey' : estadoAsp(g.estado).color"
                             size="x-small"
                             variant="elevated"
                             label
                             class="font-weight-bold"
                           >
-                            {{ g.retrasada ? 'Sin llegada' : estadoAsp(g.estado).label }}
+                            {{ g.sin_llegada ? 'Sin llegada registrada' : estadoAsp(g.estado).label }}
                           </v-chip>
                         </td>
                         <td class="text-right">
@@ -247,13 +252,13 @@
                           </div>
                         </div>
                         <v-chip
-                          :color="g.retrasada ? 'error' : estadoAsp(g.estado).color"
+                          :color="g.sin_llegada ? 'blue-grey' : estadoAsp(g.estado).color"
                           size="x-small"
                           variant="elevated"
                           label
                           class="font-weight-bold flex-shrink-0"
                         >
-                          {{ g.retrasada ? 'Sin llegada' : estadoAsp(g.estado).label }}
+                          {{ g.sin_llegada ? 'Sin llegada registrada' : estadoAsp(g.estado).label }}
                         </v-chip>
                       </div>
                     </button>
@@ -268,21 +273,44 @@
 
                 <template v-if="asp.dotacion_incompleta.length">
                   <v-divider class="my-4" />
-                  <div class="d-flex align-center ga-2 mb-2">
+                  <div id="dotacion-incompleta" ref="seccionDotacion" class="d-flex align-center ga-2 mb-1 seccion-ancla">
                     <v-icon icon="mdi-account-alert-outline" size="18" color="warning" />
                     <span class="text-body-2 font-weight-bold">Turnos con dotación incompleta</span>
                     <v-chip size="x-small" color="warning" variant="tonal" label>
                       {{ asp.dotacion_incompleta.length }}
                     </v-chip>
                   </div>
-                  <div class="dotacion-grid">
+                  <div class="text-caption text-medium-emphasis mb-2">
+                    Turnos con guardias hoy que aún tienen cupos libres. Canceladas y ausentes ocupan cupo.
+                  </div>
+                  <div class="dotacion-grid" :class="{ 'dotacion-resaltada': resaltarDotacion }">
                     <div v-for="d in dotacionVisible" :key="d.turno_id" class="dotacion-item">
-                      <div class="min-w-0">
+                      <div class="min-w-0 flex-grow-1">
                         <div class="text-body-2 font-weight-medium text-truncate">{{ d.posta_nombre }}</div>
                         <div class="text-caption text-medium-emphasis">{{ d.turno_nombre }} · {{ d.horario }}</div>
+                        <div class="text-caption text-medium-emphasis">
+                          {{ motivoDotacion(d) }}
+                        </div>
                       </div>
-                      <div class="text-body-2 font-weight-bold mono" :class="d.asignados ? 'text-warning' : 'text-error'">
-                        {{ d.asignados }}/{{ d.requeridos }}
+                      <div class="d-flex flex-column align-end ga-1 flex-shrink-0">
+                        <div
+                          class="text-body-2 font-weight-bold mono"
+                          :class="d.asignados ? 'text-warning' : 'text-error'"
+                          :aria-label="`${d.asignados} de ${d.requeridos} ASP`"
+                        >
+                          {{ d.asignados }}/{{ d.requeridos }}
+                        </div>
+                        <v-btn
+                          size="x-small"
+                          variant="tonal"
+                          color="primary"
+                          class="text-none"
+                          prepend-icon="mdi-plus"
+                          :aria-label="`Planificar guardia en ${d.posta_nombre}, ${d.turno_nombre}`"
+                          @click="planificarTurno(d)"
+                        >
+                          Planificar
+                        </v-btn>
                       </div>
                     </div>
                   </div>
@@ -339,13 +367,13 @@
                         <div class="d-flex align-center justify-space-between ga-2">
                           <span class="text-body-2 font-weight-bold text-truncate">{{ g.cuadro_nombre }}</span>
                           <v-chip
-                            :color="g.retrasada ? 'error' : estadoCuadro(g.estado).color"
+                            :color="g.sin_llegada ? 'blue-grey' : estadoCuadro(g.estado).color"
                             size="x-small"
                             variant="elevated"
                             label
                             class="font-weight-bold flex-shrink-0"
                           >
-                            {{ g.retrasada ? 'Sin llegada' : estadoCuadro(g.estado).label }}
+                            {{ g.sin_llegada ? 'Sin llegada registrada' : estadoCuadro(g.estado).label }}
                           </v-chip>
                         </div>
                         <div class="text-caption text-medium-emphasis text-truncate">
@@ -470,6 +498,13 @@
                     </div>
                   </div>
                 </div>
+                <div class="text-caption text-medium-emphasis mt-2">
+                  Cumplimiento {{ fmtPct(asp.periodo.porcentaje_cumplimiento) }} · ausentismo
+                  {{ fmtPct(asp.periodo.porcentaje_ausentismo) }} sobre {{ asp.periodo.cerradas }} guardias cerradas.
+                  <template v-if="asp.periodo.pendientes">
+                    {{ asp.periodo.pendientes }} {{ asp.periodo.pendientes === 1 ? 'pendiente no incluida' : 'pendientes no incluidas' }}.
+                  </template>
+                </div>
               </v-card>
             </v-col>
 
@@ -514,6 +549,18 @@
                     rounded
                     aria-label="Cumplimiento del plan"
                   />
+                  <div class="text-caption text-medium-emphasis mt-1">
+                    {{ planActual.finalizadas }} finalizadas · {{ planActual.incumplidas }} incumplidas
+                  </div>
+                  <router-link
+                    v-if="planActual.sin_cerrar"
+                    class="d-flex align-center ga-1 text-caption text-warning mt-1 enlace-aviso"
+                    :to="{ name: 'operativo-cuadro', query: { sin_cerrar: '1', plan_id: String(planActual.id) } }"
+                  >
+                    <v-icon icon="mdi-alert-outline" size="14" />
+                    {{ planActual.sin_cerrar }}
+                    {{ planActual.sin_cerrar === 1 ? 'vencida sin cerrar no incluida' : 'vencidas sin cerrar no incluidas' }}
+                  </router-link>
                 </div>
 
                 <div class="estado-plan-grid mb-4">
@@ -599,7 +646,7 @@
                   <div>
                     <div class="text-subtitle-2 font-weight-bold">Incidencias de cuadros en seguimiento</div>
                     <div class="text-caption text-medium-emphasis">
-                      {{ cuadros.incidencias_periodo }} registradas en 30 días · {{ cuadros.incidencias_seguimiento_total }} abiertas
+                      {{ cuadros.incidencias_periodo }} registradas en 30 días · {{ cuadros.incidencias_seguimiento_total }} pendientes de seguimiento
                     </div>
                   </div>
                   <v-btn
@@ -639,8 +686,20 @@
                         </v-chip>
                       </div>
                       <div class="text-caption text-medium-emphasis text-truncate-2">{{ i.descripcion }}</div>
-                      <div class="text-caption text-disabled mt-1">
-                        {{ tipoLabel(i.tipo) }} · {{ fechaRelativa(i.fecha_hora) }}
+                      <div class="d-flex align-center justify-space-between flex-wrap ga-2 mt-1">
+                        <span class="text-caption text-disabled">
+                          {{ tipoLabel(i.tipo) }} · {{ fechaRelativa(i.fecha_hora) }}
+                        </span>
+                        <v-btn
+                          size="x-small"
+                          variant="tonal"
+                          color="success"
+                          class="text-none"
+                          prepend-icon="mdi-check"
+                          @click="abrirAtendida(i)"
+                        >
+                          Marcar como atendida
+                        </v-btn>
                       </div>
                     </div>
                   </div>
@@ -692,11 +751,17 @@
         </div>
       </Transition>
     </div>
+
+    <MarcarAtendidaDialog
+      v-model="dialogAtendida"
+      :incidencia="incidenciaAtendida"
+      @saved="cargar({ silencioso: true })"
+    />
   </div>
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useDisplay } from 'vuetify'
 import { dashboardApi } from '../api/dashboard'
@@ -704,6 +769,7 @@ import { normalizeApiError } from '../utils/error'
 import { SEVERIDADES, severidadColor, severidadLabel, tipoLabel } from '../utils/incidencia'
 import SkeletonDashboard from '../components/SkeletonDashboard.vue'
 import GraficoTendencia from '../components/GraficoTendencia.vue'
+import MarcarAtendidaDialog from '../components/MarcarAtendidaDialog.vue'
 
 const router = useRouter()
 const { mobile } = useDisplay()
@@ -725,7 +791,12 @@ const verTodaDotacion = ref(false)
 const LIMITE_DOTACION = computed(() => (mobile.value ? 3 : 6))
 const filtroAsp = ref('todas')
 const serieTendencia = ref('asp')
+const seccionDotacion = ref(null)
+const resaltarDotacion = ref(false)
+const dialogAtendida = ref(false)
+const incidenciaAtendida = ref(null)
 let temporizador = null
+let temporizadorResalte = null
 
 // ------------------------------------------------------------------ catálogos
 const ICONO_NIVEL = {
@@ -844,16 +915,15 @@ const kpis = computed(() => {
     {
       label: 'Guardias ASP hoy',
       value: a.hoy_total ? `${a.hoy_presentes}/${a.hoy_total}` : '0',
-      sub: a.hoy_retrasadas ? `${a.hoy_retrasadas} sin confirmar llegada` : 'presentes / programadas',
+      sub: a.hoy_sin_llegada ? `${a.hoy_sin_llegada} sin llegada registrada` : 'presentes / programadas',
       icon: 'mdi-shield-check-outline',
-      color: a.hoy_retrasadas ? 'error' : 'primary',
-      valueClass: a.hoy_retrasadas ? 'text-error' : '',
+      color: 'primary',
       to: { name: 'guardias', query: { fecha: datos.value.fecha } },
     },
     {
       label: 'Cumplimiento ASP',
       value: fmtPct(p.porcentaje_cumplimiento),
-      sub: `30 días · ${p.ausentes} ausencias · ${p.tardanzas} tardanzas`,
+      sub: `30 días · ${p.ausentes} ausencias · ${p.pendientes} sin cerrar no incluidas`,
       icon: 'mdi-chart-donut',
       color: colorPorcentaje(p.porcentaje_cumplimiento),
       valueClass: `text-${colorPorcentaje(p.porcentaje_cumplimiento)}`,
@@ -878,7 +948,7 @@ const kpis = computed(() => {
     {
       label: `Plan ${MESES[pa.mes - 1]}`,
       value: fmtPct(pa.porcentaje_cobertura),
-      sub: `${estadoPlan(pa.estado).label} · cumplimiento ${fmtPct(pa.porcentaje_cumplimiento)}`,
+      sub: `${estadoPlan(pa.estado).label} · cumplimiento ${fmtPct(pa.porcentaje_cumplimiento)}${pa.sin_cerrar ? ` · ${pa.sin_cerrar} sin cerrar` : ''}`,
       icon: 'mdi-calendar-month-outline',
       color: pa.estado === 'aprobado' ? colorPorcentaje(pa.porcentaje_cobertura) : 'error',
       to: pa.id ? { name: 'plan-cuadro-detalle', params: { id: pa.id } } : { name: 'planes-cuadro' },
@@ -886,7 +956,7 @@ const kpis = computed(() => {
     {
       label: 'Incidencias cuadros',
       value: c.incidencias_periodo,
-      sub: `30 días · ${c.incidencias_seguimiento_total} en seguimiento`,
+      sub: `30 días · ${c.incidencias_seguimiento_total} pendientes de seguimiento`,
       icon: 'mdi-clipboard-alert-outline',
       color: c.incidencias_seguimiento_total ? 'warning' : 'success',
       to: { name: 'incidencias-cuadro' },
@@ -899,7 +969,7 @@ const filtrosAsp = computed(() => {
   const cuenta = (fn) => g.filter(fn).length
   return [
     { value: 'todas', label: 'Todas', count: g.length },
-    { value: 'retrasadas', label: 'Sin llegada', count: cuenta((x) => x.retrasada) },
+    { value: 'sin_llegada', label: 'Sin llegada', count: cuenta((x) => x.sin_llegada) },
     { value: 'activa', label: 'Activas', count: cuenta((x) => x.estado === 'activa') },
     { value: 'planificada', label: 'Planificadas', count: cuenta((x) => x.estado === 'planificada') },
     { value: 'finalizada', label: 'Finalizadas', count: cuenta((x) => x.estado === 'finalizada') },
@@ -910,7 +980,7 @@ const filtrosAsp = computed(() => {
 const guardiasAspFiltradasTodas = computed(() => {
   const g = asp.value.guardias_hoy
   if (filtroAsp.value === 'todas') return g
-  if (filtroAsp.value === 'retrasadas') return g.filter((x) => x.retrasada)
+  if (filtroAsp.value === 'sin_llegada') return g.filter((x) => x.sin_llegada)
   return g.filter((x) => x.estado === filtroAsp.value)
 })
 const guardiasAspFiltradas = computed(() =>
@@ -956,7 +1026,12 @@ const indicadoresPeriodo = computed(() => {
   return [
     { label: 'Guardias realizadas', value: p.finalizadas, icon: 'mdi-check-decagram-outline', color: 'success' },
     { label: 'Horas trabajadas', value: fmtNum.format(p.horas_trabajadas), icon: 'mdi-timer-outline', color: 'primary' },
-    { label: 'Ausentismo', value: fmtPct(p.porcentaje_ausentismo), icon: 'mdi-account-off-outline', color: 'warning' },
+    {
+      label: 'Ausencias sin justificar',
+      value: p.ausencias_injustificadas,
+      icon: 'mdi-account-off-outline',
+      color: 'warning',
+    },
     {
       label: 'Tardanza promedio',
       value: p.tardanza_promedio != null ? `${fmtNum.format(p.tardanza_promedio)} min` : '—',
@@ -970,7 +1045,8 @@ const desglosePlan = computed(() => {
   const p = planActual.value
   return [
     { label: 'Finalizadas', value: p.finalizadas, color: 'success' },
-    { label: 'Pendientes', value: p.planificadas + p.activas, color: 'primary' },
+    { label: 'Próximas', value: p.proximas, color: 'primary' },
+    { label: 'Sin cerrar', value: p.sin_cerrar, color: p.sin_cerrar ? 'warning' : 'grey' },
     { label: 'Incumplidas', value: p.incumplidas, color: 'error' },
     { label: 'Canceladas', value: p.canceladas, color: 'grey' },
   ]
@@ -1028,8 +1104,35 @@ const rankings = computed(() => {
 
 // ------------------------------------------------------------------ acciones
 function irAlerta(a) {
+  if (a.ancla) return irAncla(a.ancla)
   if (!a.ruta) return
   router.push({ name: a.ruta, params: a.params || {}, query: a.query || {} })
+}
+
+async function irAncla(ancla) {
+  if (ancla === 'dotacion-incompleta') {
+    verTodaDotacion.value = true
+    await nextTick()
+    const el = seccionDotacion.value || document.getElementById(ancla)
+    el?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    resaltarDotacion.value = true
+    clearTimeout(temporizadorResalte)
+    temporizadorResalte = setTimeout(() => (resaltarDotacion.value = false), 1600)
+  }
+}
+
+function motivoDotacion(d) {
+  const n = d.por_planificar
+  return `Falta${n === 1 ? '' : 'n'} ${n} por planificar`
+}
+
+function planificarTurno(d) {
+  router.push({ name: 'guardias', query: { fecha: datos.value.fecha, planificar: String(d.turno_id) } })
+}
+
+function abrirAtendida(i) {
+  incidenciaAtendida.value = i
+  dialogAtendida.value = true
 }
 
 async function cargar({ silencioso = false } = {}) {
@@ -1041,7 +1144,7 @@ async function cargar({ silencioso = false } = {}) {
     actualizadoEn.value = fmtHora.format(new Date())
     error.value = ''
   } catch (e) {
-    error.value = normalizeApiError(e, 'Error al cargar datos del dashboard')
+    error.value = normalizeApiError(e, 'Error al cargar los datos del panel principal')
   } finally {
     cargando.value = false
     refrescando.value = false
@@ -1080,6 +1183,7 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   clearInterval(temporizador)
+  clearTimeout(temporizadorResalte)
   document.removeEventListener('visibilitychange', alVolverVisible)
 })
 </script>
@@ -1245,7 +1349,7 @@ button.mini-card {
 /* Plan */
 .estado-plan-grid {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(3, 1fr);
   gap: 6px;
 }
 
@@ -1327,5 +1431,26 @@ button.mini-card {
   .kpi-card {
     transition: none;
   }
+}
+
+.seccion-ancla {
+  scroll-margin-top: 80px;
+}
+
+.dotacion-grid {
+  border-radius: 10px;
+  transition: box-shadow 0.3s;
+}
+
+.dotacion-resaltada {
+  box-shadow: 0 0 0 3px rgba(var(--v-theme-warning), 0.45);
+}
+
+.enlace-aviso {
+  text-decoration: none;
+}
+
+.enlace-aviso:hover {
+  text-decoration: underline;
 }
 </style>

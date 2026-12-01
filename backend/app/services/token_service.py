@@ -50,7 +50,7 @@ async def rotar_refresh_token(db: AsyncSession, refresh_raw: str) -> tuple[str, 
     if not refresh_raw:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Token de refresco inválido o expirado",
+            detail="La sesión expiró. Inicie sesión de nuevo",
         )
     token_hash = hash_refresh_token(refresh_raw)
     now = _ahora_utc()
@@ -63,7 +63,7 @@ async def rotar_refresh_token(db: AsyncSession, refresh_raw: str) -> tuple[str, 
     if not token or token.revocado_en is not None or token.expires_at < now:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Token de refresco inválido o expirado",
+            detail="La sesión expiró. Inicie sesión de nuevo",
         )
     token.revocado_en = now
     nuevo_raw = generate_refresh_token()

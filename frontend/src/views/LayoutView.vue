@@ -208,7 +208,7 @@ const isRail = computed(() => !mobile.value && rail.value)
 const navGroups = [
   {
     label: 'General',
-    items: [{ to: '/', icon: 'mdi-view-dashboard-outline', label: 'Dashboard', roles: ['admin'] }],
+    items: [{ to: '/', icon: 'mdi-view-dashboard-outline', label: 'Panel principal', roles: ['admin'] }],
   },
   {
     label: 'Operación ASP',

@@ -23,6 +23,10 @@ from app.schemas.reporte import (
 from app.services.guardia_service import calcular_tardanza
 
 
+def _pct(parte: int, total: int) -> float | None:
+    return round(parte / total * 100, 1) if total else None
+
+
 async def reporte_cobertura(
     db: AsyncSession, fecha_desde: date, fecha_hasta: date
 ) -> ReporteCoberturaResponse:
@@ -53,14 +57,16 @@ async def reporte_cobertura(
         elif g.estado == EstadoGuardiaEnum.ausente:
             stats[posta_id]["ausentes"] += 1
 
+    # La cobertura se calcula solo sobre guardias cerradas (finalizadas +
+    # ausentes). Las planificadas o activas aún no tienen resultado y se
+    # informan aparte como pendientes, igual que en el dashboard.
     por_posta = []
     total_planificadas = 0
     total_finalizadas = 0
+    total_ausentes = 0
 
     for posta_id, s in stats.items():
-        pct = (
-            (s["finalizadas"] / s["planificadas"] * 100) if s["planificadas"] > 0 else 0
-        )
+        cerradas = s["finalizadas"] + s["ausentes"]
         por_posta.append(
             CoberturaPosta(
                 posta_id=posta_id,
@@ -68,26 +74,34 @@ async def reporte_cobertura(
                 if posta_id in postas
                 else f"Posta {posta_id}",
                 planificadas=s["planificadas"],
+                cerradas=cerradas,
                 finalizadas=s["finalizadas"],
                 ausentes=s["ausentes"],
-                porcentaje_cobertura=round(pct, 1),
+                pendientes=s["planificadas"] - cerradas,
+                porcentaje_cobertura=_pct(s["finalizadas"], cerradas),
             )
         )
         total_planificadas += s["planificadas"]
         total_finalizadas += s["finalizadas"]
+        total_ausentes += s["ausentes"]
 
-    por_posta.sort(key=lambda x: x.porcentaje_cobertura)
-    cobertura_general = (
-        (total_finalizadas / total_planificadas * 100) if total_planificadas > 0 else 0
+    # Primero las postas con peor cobertura; las que no tienen guardias
+    # cerradas van al final.
+    por_posta.sort(
+        key=lambda x: (x.porcentaje_cobertura is None, x.porcentaje_cobertura or 0)
     )
+    total_cerradas = total_finalizadas + total_ausentes
 
     return ReporteCoberturaResponse(
         fecha_desde=fecha_desde,
         fecha_hasta=fecha_hasta,
-        cobertura_general=round(cobertura_general, 1),
+        cobertura_general=_pct(total_finalizadas, total_cerradas),
         total_planificadas=total_planificadas,
+        total_cerradas=total_cerradas,
         total_finalizadas=total_finalizadas,
-        total_sin_cubrir=total_planificadas - total_finalizadas,
+        total_ausentes=total_ausentes,
+        total_pendientes=total_planificadas - total_cerradas,
+        total_sin_cubrir=total_ausentes,
         por_posta=por_posta,
     )
 
@@ -111,10 +125,13 @@ async def reporte_ausentismo(
 
     stats = {}
     total_ausencias = 0
+    total_finalizadas = 0
     sin_cubrir = 0
 
     for g in guardias:
-        if g.estado == EstadoGuardiaEnum.ausente:
+        if g.estado == EstadoGuardiaEnum.finalizada:
+            total_finalizadas += 1
+        elif g.estado == EstadoGuardiaEnum.ausente:
             total_ausencias += 1
             sin_cubrir += 1
             asp_id = g.asp_id
@@ -138,15 +155,20 @@ async def reporte_ausentismo(
     ]
     por_asp.sort(key=lambda x: x.total_ausencias, reverse=True)
 
+    # Misma base que la cobertura: solo guardias cerradas. Así cobertura y
+    # ausentismo suman 100 % y coinciden con el dashboard.
     total_planificadas = len(guardias)
-    pct = (total_ausencias / total_planificadas * 100) if total_planificadas > 0 else 0
+    total_cerradas = total_finalizadas + total_ausencias
 
     return ReporteAusentismoResponse(
         fecha_desde=fecha_desde,
         fecha_hasta=fecha_hasta,
         total_planificadas=total_planificadas,
+        total_cerradas=total_cerradas,
+        total_pendientes=total_planificadas - total_cerradas,
         total_ausencias=total_ausencias,
-        porcentaje_ausentismo=round(pct, 1),
+        total_injustificadas=sum(s["injustificadas"] for s in stats.values()),
+        porcentaje_ausentismo=_pct(total_ausencias, total_cerradas),
         guardias_sin_cubrir=sin_cubrir,
         por_asp=por_asp,
     )

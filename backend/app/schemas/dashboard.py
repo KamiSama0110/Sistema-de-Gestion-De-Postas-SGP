@@ -17,6 +17,9 @@ class AlertaDashboard(BaseModel):
     detalle: Optional[str] = None
     cantidad: Optional[int] = None
     ruta: Optional[str] = None
+    # Sección del propio dashboard a la que lleva la alerta (en lugar de navegar
+    # a otra vista). Si se informa, tiene prioridad sobre ``ruta``.
+    ancla: Optional[str] = None
     params: dict[str, str] = {}
     query: dict[str, str] = {}
 
@@ -37,16 +40,23 @@ class GuardiaAspHoy(BaseModel):
     hora_fin: str
     estado: str
     tardanza_minutos: Optional[int] = None
-    retrasada: bool = False
+    # El turno ya empezó y la guardia sigue planificada. Es un indicador
+    # neutro: el administrador puede registrar la llegada más tarde.
+    sin_llegada: bool = False
 
 
 class DotacionIncompleta(BaseModel):
     turno_id: int
+    posta_id: int
     posta_nombre: str
     turno_nombre: str
     horario: str
     requeridos: int
+    # Guardias del turno hoy en cualquier estado. Canceladas y ausentes
+    # también ocupan cupo (son definitivas y no se pueden reemplazar).
     asignados: int
+    # Cupos libres: requeridos - asignados. Se pueden planificar.
+    por_planificar: int = 0
 
 
 class ResumenPeriodoAsp(BaseModel):
@@ -56,7 +66,11 @@ class ResumenPeriodoAsp(BaseModel):
     finalizadas: int
     ausentes: int
     canceladas: int
+    # Planificadas o activas: aún sin cerrar, no entran en los porcentajes.
     pendientes: int
+    # Finalizadas + ausentes. Base de cumplimiento y ausentismo (suman 100 %).
+    cerradas: int = 0
+    ausencias_injustificadas: int = 0
     porcentaje_cumplimiento: Optional[float] = None
     porcentaje_ausentismo: Optional[float] = None
     tardanzas: int
@@ -92,10 +106,14 @@ class DashboardAsp(BaseModel):
     hoy_por_estado: dict[str, int]
     hoy_total: int
     hoy_presentes: int
-    hoy_retrasadas: int
+    hoy_sin_llegada: int
     guardias_hoy: list[GuardiaAspHoy]
     dotacion_incompleta: list[DotacionIncompleta]
+    # Guardias sin cerrar: siguen planificadas o activas y su turno terminó
+    # hace más de 24 h. Se separan porque se resuelven de forma distinta.
     pendientes_cierre: int
+    sin_cerrar_sin_llegada: int = 0
+    sin_cerrar_sin_salida: int = 0
     periodo: ResumenPeriodoAsp
     postas_menor_cumplimiento: list[RankingItem]
     asp_mas_ausencias: list[RankingItem]
@@ -121,7 +139,7 @@ class GuardiaCuadroHoy(BaseModel):
     estado: str
     inicio_real: Optional[datetime] = None
     fin_real: Optional[datetime] = None
-    retrasada: bool = False
+    sin_llegada: bool = False
     incidencias: int = 0
 
 
@@ -145,7 +163,12 @@ class PlanResumen(BaseModel):
     finalizadas: int = 0
     incumplidas: int = 0
     canceladas: int = 0
+    # Planificadas o activas cuya franja terminó hace más de 24 h (no entran en
+    # el cumplimiento). ``proximas`` son el resto de pendientes.
+    sin_cerrar: int = 0
+    proximas: int = 0
     porcentaje_cobertura: Optional[float] = None
+    # finalizadas / (finalizadas + incumplidas)
     porcentaje_cumplimiento: Optional[float] = None
     dias_para_inicio: Optional[int] = None
 
@@ -183,6 +206,8 @@ class DashboardCuadros(BaseModel):
     guardias_hoy: list[GuardiaCuadroHoy]
     slots_hoy_sin_cubrir: list[SlotHoySinCubrir]
     pendientes_cierre: int
+    sin_cerrar_sin_llegada: int = 0
+    sin_cerrar_sin_salida: int = 0
     plan_actual: PlanResumen
     plan_siguiente: PlanResumen
     incidencias_periodo: int

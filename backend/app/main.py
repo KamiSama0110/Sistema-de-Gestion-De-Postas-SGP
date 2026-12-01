@@ -2,12 +2,14 @@ import logging
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
-from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
+from starlette.exceptions import HTTPException as StarletteHTTPException
 from app.core.config import settings
 from app.core.database import AsyncSessionLocal
 from app.core.limiter import limiter
+from app.core.errores import manejar_error_http, manejar_error_validacion, manejar_limite_solicitudes
 from app.services.auth_service import crear_admin_inicial
 from app.routers import auth, dashboard, asp, cargo, posta, guardia, reporte, reporte_cuadro, auditoria, cuadro, franja, feriado, plan, guardia_cuadro, incidencias_cuadro, mis_guardias
 import app.services.auditoria_service
@@ -41,7 +43,10 @@ app = FastAPI(
 )
 
 app.state.limiter = limiter
-app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
+# Mensajes de error en español (validación, HTTP por defecto y límite de intentos).
+app.add_exception_handler(RateLimitExceeded, manejar_limite_solicitudes)
+app.add_exception_handler(RequestValidationError, manejar_error_validacion)
+app.add_exception_handler(StarletteHTTPException, manejar_error_http)
 
 MAX_BODY_BYTES = 2 * 1024 * 1024
 

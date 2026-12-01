@@ -264,7 +264,7 @@ async def generar_plan(
         if conteo_cuadro.get(c.id, 0) >= MAX_GUARDIAS_CUADRO_POR_MES:
             motivo = "Ya alcanzó el límite mensual en el plan"
         elif c.sin_guardia_vie_dom:
-            motivo = "Marca de viernes a domingo y sin slots entre semana"
+            motivo = "Marca de viernes a domingo y sin franjas entre semana"
         else:
             motivo = "No seleccionado por prioridad"
         cuadros_sin_asignar.append(

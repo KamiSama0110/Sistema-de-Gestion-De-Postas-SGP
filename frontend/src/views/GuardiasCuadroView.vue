@@ -117,6 +117,20 @@
         >
           {{ p.label }}
         </v-btn>
+        <v-divider vertical class="mx-1" />
+        <v-btn
+          :variant="filtroSinCerrar ? 'flat' : 'outlined'"
+          :color="filtroSinCerrar ? 'warning' : 'default'"
+          size="small"
+          class="text-none"
+          prepend-icon="mdi-timer-alert-outline"
+          @click="filtroSinCerrar = !filtroSinCerrar; reiniciar()"
+        >
+          Sin cerrar
+          <v-tooltip activator="parent" location="top">
+            Planificadas o activas de planes aprobados cuya franja terminó hace más de 24 h
+          </v-tooltip>
+        </v-btn>
       </div>
 
       <div aria-live="polite">
@@ -612,6 +626,8 @@ const ESTADOS_QUERY = ['planificada', 'activa', 'finalizada', 'incumplida', 'can
 const PERIODOS_QUERY = ['hoy', 'semana', 'mes', 'todo']
 const filtroCuadro = ref(null)
 const filtroEstado = ref(ESTADOS_QUERY.includes(route.query.estado) ? route.query.estado : null)
+// ?sin_cerrar=1: misma regla que la alerta del dashboard (fin de franja hace más de 24 h).
+const filtroSinCerrar = ref(route.query.sin_cerrar === '1')
 const cuadrosList = ref([])
 const buscar = ref('')
 
@@ -850,6 +866,7 @@ async function cargarGuardias() {
     if (filtroEstado.value) params.estado = filtroEstado.value
     if (planIdFiltro.value) params.plan_id = planIdFiltro.value
     if (guardiaIdFiltro.value) params.guardia_id = guardiaIdFiltro.value
+    if (filtroSinCerrar.value) params.sin_cerrar = true
     if (buscar.value?.trim()) params.buscar = buscar.value.trim()
     const res = await guardiaCuadroApi.listar(params)
     guardias.value = res.data.items || []

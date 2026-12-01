@@ -7,7 +7,7 @@ from app.models.usuario import Usuario
 from app.schemas.dashboard import DashboardResumenResponse
 from app.services import dashboard_service
 
-router = APIRouter(prefix="/dashboard", tags=["Dashboard"])
+router = APIRouter(prefix="/dashboard", tags=["Panel principal"])
 
 
 @router.get("/resumen", response_model=DashboardResumenResponse)

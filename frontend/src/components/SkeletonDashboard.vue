@@ -1,6 +1,6 @@
 <template>
   <div role="status" aria-busy="true" aria-live="polite">
-    <span class="d-sr-only">Cargando dashboard…</span>
+    <span class="d-sr-only">Cargando panel principal…</span>
 
     <v-card rounded="lg" class="mb-4 pa-sm-5 pa-3">
       <v-skeleton-loader type="text" width="160" class="mb-2" />

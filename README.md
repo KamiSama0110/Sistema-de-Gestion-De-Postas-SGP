@@ -157,11 +157,11 @@ Todos los endpoints estan bajo `/api/v1`. Autenticacion via Bearer token (JWT).
 | Reportes | `GET /reportes/cobertura`, `/ausentismo`, `/horas-asp`, `/incidencias`, `/tardanzas` | admin |
 | Auditoria | `GET /auditoria`, `GET /auditoria/{id}/diff` | admin |
 
-### Dashboard
+### Panel principal
 
 | Metodo | Ruta | Rol |
 |--------|------|-----|
-| GET | `/dashboard/resumen` (estado del dia, alertas, KPIs, tendencia y rankings de ASP y cuadros) | admin |
+| GET | `/dashboard/resumen` (estado del dia, alertas, indicadores, tendencia y clasificaciones de ASP y cuadros) | admin |
 
 ### Guardias de Cuadros
 
@@ -215,7 +215,7 @@ SGP/
         ├── router/         # Vue Router con auth guard por rol
         ├── stores/         # Pinia (auth)
         ├── utils/          # error.js, formatters.js, constants.js
-        └── views/          # Login, Dashboard, CRUDs, Cuadros, Planes, Guardias,
+        └── views/          # Inicio de sesión, Panel principal, CRUDs, Cuadros, Planes, Guardias,
                             # Incidencias, MisGuardias, Reportes
 ```
 
@@ -257,4 +257,4 @@ yarn format       # prettier
 
 - La lista negra de tokens de acceso cerrados y el contador de intentos de login viven en memoria y se pierden al reiniciar el servidor. El token de acceso dura 30 minutos y los refresh tokens sí están en la base de datos.
 - Cambiar `ADMIN_PASSWORD` despues del primer arranque no actualiza la contraseña ya guardada: el admin inicial solo se crea si no existe.
-- Una guardia de cuadro cancelada sigue ocupando su slot y no se puede reasignar ni cuenta como cubierta; se retomara en una version posterior.
+- Una guardia de cuadro cancelada sigue ocupando su franja y no se puede reasignar ni cuenta como cubierta; se retomara en una version posterior.

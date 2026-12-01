@@ -47,7 +47,7 @@ export const useAuthStore = defineStore('auth', () => {
     const response = await authApi.login({ username, password })
     const accessToken = response.data?.access_token
     const refreshToken = response.data?.refresh_token
-    if (!accessToken || !refreshToken) throw new Error('Tokens no recibidos')
+    if (!accessToken || !refreshToken) throw new Error('No se pudo iniciar sesión. Intente de nuevo')
     token.value = accessToken
     setAccessToken(accessToken)
     setRefreshToken(refreshToken)

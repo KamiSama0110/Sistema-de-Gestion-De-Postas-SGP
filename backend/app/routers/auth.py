@@ -63,7 +63,7 @@ async def refresh(
     if usuario_id is None:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Token de refresco inválido o expirado",
+            detail="La sesión expiró. Inicie sesión de nuevo",
         )
     usuario = await get_usuario_by_id(db, usuario_id)
     if not usuario or not usuario.activo:

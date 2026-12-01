@@ -1,7 +1,7 @@
 <template>
   <div class="guardias-page mx-auto">
     <div class="d-flex align-center justify-end mb-6">
-      <v-btn color="primary" prepend-icon="mdi-plus" @click="abrirCrear">
+      <v-btn color="primary" prepend-icon="mdi-plus" @click="abrirCrear()">
         Nueva Guardia
       </v-btn>
     </div>
@@ -59,6 +59,20 @@
           @click="filtroEstado = filtroEstado === e.value ? null : e.value"
         >
           {{ e.label }}
+        </v-btn>
+        <v-divider vertical class="mx-1" />
+        <v-btn
+          :variant="filtroSinCerrar ? 'flat' : 'outlined'"
+          :color="filtroSinCerrar ? 'warning' : 'default'"
+          size="small"
+          class="text-none"
+          prepend-icon="mdi-timer-alert-outline"
+          @click="filtroSinCerrar = !filtroSinCerrar"
+        >
+          Sin cerrar
+          <v-tooltip activator="parent" location="top">
+            Planificadas o activas cuyo turno terminó hace más de 24 h
+          </v-tooltip>
         </v-btn>
       </div>
 
@@ -786,7 +800,7 @@
 
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useDisplay } from 'vuetify'
 import { guardiaApi } from '../api/guardia'
 import { postaApi } from '../api/posta'
@@ -798,6 +812,7 @@ import SkeletonList from '../components/SkeletonList.vue'
 const toast = useToast()
 const { mobile, xs } = useDisplay()
 const route = useRoute()
+const router = useRouter()
 
 const guardias = ref([])
 const cargando = ref(true)
@@ -809,6 +824,8 @@ const buscarAsp = ref('')
 const ESTADOS_GUARDIA_QUERY = ['planificada', 'activa', 'finalizada', 'ausente', 'cancelada']
 const filtroFecha = ref(/^\d{4}-\d{2}-\d{2}$/.test(String(route.query.fecha || '')) ? String(route.query.fecha) : null)
 const filtroEstado = ref(ESTADOS_GUARDIA_QUERY.includes(route.query.estado) ? route.query.estado : null)
+// ?sin_cerrar=1: misma regla que la alerta del dashboard (fin del turno hace más de 24 h).
+const filtroSinCerrar = ref(route.query.sin_cerrar === '1')
 
 const aspsList = ref([])
 const turnosList = ref([])
@@ -1050,6 +1067,7 @@ async function cargarGuardias() {
     const params = { page: pagina.value, size: tamanoPagina.value }
     if (filtroFecha.value) params.fecha = filtroFecha.value
     if (filtroEstado.value) params.estado = filtroEstado.value
+    if (filtroSinCerrar.value) params.sin_cerrar = true
     if (buscarAsp.value?.trim()) {
       const found = aspsList.value.find(a => {
         const full = `${a.nombre} ${a.apellidos}`.toLowerCase()
@@ -1089,9 +1107,9 @@ async function abrirDetalle(g) {
   }
 }
 
-function abrirCrear() {
+function abrirCrear(inicial = {}) {
   editando.value = null
-  form.value = emptyForm()
+  form.value = { ...emptyForm(), ...inicial }
   errores.value = {}
   dialogForm.value = true
 }
@@ -1339,10 +1357,25 @@ async function registrarNovedad() {
 }
 
 watch(filtroEstado, () => { pagina.value = 1; cargarGuardias() })
+watch(filtroSinCerrar, () => { pagina.value = 1; cargarGuardias() })
 watch(mobile, () => { pagina.value = 1; cargarGuardias() })
 
 onMounted(async () => {
   await Promise.all([cargarListas(), cargarGuardias()])
+  // ?planificar=<turno_id>&fecha=YYYY-MM-DD: botón "Planificar" de la dotación
+  // incompleta del dashboard. Abre el formulario con turno (y su posta) y fecha.
+  const turnoPlanificar = Number(route.query.planificar)
+  if (turnoPlanificar) {
+    if (turnosList.value.some(t => t.id === turnoPlanificar)) {
+      abrirCrear({ turno_posta_id: turnoPlanificar, fecha: filtroFecha.value || dateToYMD(new Date()) })
+    } else {
+      toast.error('El turno ya no está activo')
+    }
+    // Se quita de la URL para que recargar la página no vuelva a abrir el formulario.
+    const query = { ...route.query }
+    delete query.planificar
+    router.replace({ query })
+  }
   if (route.query.detalle) {
     const g = guardias.value.find(item => item.id === Number(route.query.detalle))
     if (g) abrirDetalle(g)

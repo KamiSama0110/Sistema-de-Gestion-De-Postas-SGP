@@ -157,6 +157,12 @@ Todos los endpoints estan bajo `/api/v1`. Autenticacion via Bearer token (JWT).
 | Reportes | `GET /reportes/cobertura`, `/ausentismo`, `/horas-asp`, `/incidencias`, `/tardanzas` | admin |
 | Auditoria | `GET /auditoria`, `GET /auditoria/{id}/diff` | admin |
 
+### Dashboard
+
+| Metodo | Ruta | Rol |
+|--------|------|-----|
+| GET | `/dashboard/resumen` (estado del dia, alertas, KPIs, tendencia y rankings de ASP y cuadros) | admin |
+
 ### Guardias de Cuadros
 
 | Recurso | Endpoints | Rol |

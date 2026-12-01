@@ -608,8 +608,10 @@ const periodo = ref('todo')
 const desde = ref(null)
 const hasta = ref(null)
 
+const ESTADOS_QUERY = ['planificada', 'activa', 'finalizada', 'incumplida', 'cancelada']
+const PERIODOS_QUERY = ['hoy', 'semana', 'mes', 'todo']
 const filtroCuadro = ref(null)
-const filtroEstado = ref(null)
+const filtroEstado = ref(ESTADOS_QUERY.includes(route.query.estado) ? route.query.estado : null)
 const cuadrosList = ref([])
 const buscar = ref('')
 
@@ -1028,7 +1030,7 @@ async function cargarOpciones() {
 }
 
 onMounted(async () => {
-  await setPeriodo('todo')
+  await setPeriodo(PERIODOS_QUERY.includes(route.query.periodo) ? route.query.periodo : 'todo')
   if (guardiaIdFiltro.value) {
     const objetivo = guardias.value.find((g) => g.id === guardiaIdFiltro.value)
     if (objetivo) abrirDetalle(objetivo)

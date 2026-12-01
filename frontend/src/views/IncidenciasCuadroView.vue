@@ -234,6 +234,7 @@
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
 import { useDisplay } from 'vuetify'
+import { useRoute } from 'vue-router'
 import { incidenciaCuadroApi } from '../api/incidenciaCuadro'
 import { cuadroApi } from '../api/cuadro'
 import { postaApi } from '../api/posta'
@@ -247,6 +248,7 @@ import IncidenciaDialog from '../components/IncidenciaDialog.vue'
 
 const toast = useToast()
 const { mobile, xs } = useDisplay()
+const route = useRoute()
 
 const incidencias = ref([])
 const cargando = ref(true)
@@ -260,7 +262,7 @@ const filtros = ref({
   severidad: null,
   tipo: null,
   cuadro_id: null,
-  requiere_seguimiento: null,
+  requiere_seguimiento: route.query.seguimiento === '1' ? true : null,
 })
 
 const severidadItems = SEVERIDADES

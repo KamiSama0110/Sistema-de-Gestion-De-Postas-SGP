@@ -805,8 +805,10 @@ const total = ref(0)
 const pagina = ref(1)
 const tamanoPagina = computed(() => mobile.value ? 10 : 20)
 const buscarAsp = ref('')
-const filtroFecha = ref(null)
-const filtroEstado = ref(null)
+// Filtros iniciales desde la URL (p. ej. enlaces del dashboard: ?fecha=YYYY-MM-DD&estado=planificada)
+const ESTADOS_GUARDIA_QUERY = ['planificada', 'activa', 'finalizada', 'ausente', 'cancelada']
+const filtroFecha = ref(/^\d{4}-\d{2}-\d{2}$/.test(String(route.query.fecha || '')) ? String(route.query.fecha) : null)
+const filtroEstado = ref(ESTADOS_GUARDIA_QUERY.includes(route.query.estado) ? route.query.estado : null)
 
 const aspsList = ref([])
 const turnosList = ref([])

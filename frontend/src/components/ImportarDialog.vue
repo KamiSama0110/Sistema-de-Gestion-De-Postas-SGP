@@ -94,8 +94,8 @@
             density="compact"
             class="mb-4"
           >
-            Todas las personas de este archivo ya están registradas en el sistema.
-            No hay nada nuevo que importar.
+            Todos los registros de este archivo ya existen en el sistema. No hay nada
+            nuevo que importar.
           </v-alert>
 
           <v-tabs v-model="pestana" density="compact" class="mb-2">
@@ -114,9 +114,6 @@
                 no-data-text="No hay filas válidas"
                 class="text-body-2"
               >
-                <template #[`item.persona`]="{ item }">
-                  {{ nombreCompleto(item) }}
-                </template>
                 <template #[`item.avisos`]="{ item }">
                   <span v-if="!item.avisos.length" class="text-medium-emphasis">—</span>
                   <span v-else class="text-warning">{{ item.avisos.join(' ') }}</span>
@@ -134,9 +131,6 @@
                 no-data-text="No hay filas con error"
                 class="text-body-2"
               >
-                <template #[`item.persona`]="{ item }">
-                  {{ nombreCompleto(item) }}
-                </template>
                 <template #[`item.motivos`]="{ item }">
                   <span class="text-error">{{ item.motivos.join(' · ') }}</span>
                 </template>
@@ -170,7 +164,8 @@
             icon="mdi-check-circle-outline"
           >
             Se {{ resumen.creados === 1 ? 'importó' : 'importaron' }}
-            {{ plural(resumen.creados, 'persona', 'personas') }} correctamente.
+            {{ plural(resumen.creados, sustantivo.singular, sustantivo.plural) }}
+            correctamente.
           </v-alert>
 
           <v-alert
@@ -253,7 +248,11 @@ import { normalizeApiError } from '../utils/error'
 
 const props = defineProps({
   modelValue: { type: Boolean, default: false },
-  tipo: { type: String, required: true, validator: (v) => ['asp', 'cuadros'].includes(v) },
+  tipo: {
+    type: String,
+    required: true,
+    validator: (v) => ['asp', 'cuadros', 'cargos', 'postas', 'turnos'].includes(v),
+  },
 })
 
 const emit = defineEmits(['update:modelValue', 'importado'])
@@ -272,7 +271,26 @@ const descargandoErrores = ref(false)
 const preview = ref({ total_filas: 0, nuevas: 0, con_error: 0, archivo_ya_importado: false, filas: [] })
 const resumen = ref({ creados: 0, con_error: 0, filas_error: [] })
 
-const etiquetaTipo = computed(() => (props.tipo === 'asp' ? 'ASP' : 'Cuadros'))
+const ETIQUETAS = {
+  asp: 'ASP',
+  cuadros: 'Cuadros',
+  cargos: 'Cargos',
+  postas: 'Postas',
+  turnos: 'Turnos',
+}
+
+const SUSTANTIVOS = {
+  asp: { singular: 'persona', plural: 'personas' },
+  cuadros: { singular: 'cuadro', plural: 'cuadros' },
+  cargos: { singular: 'cargo', plural: 'cargos' },
+  postas: { singular: 'posta', plural: 'postas' },
+  turnos: { singular: 'turno', plural: 'turnos' },
+}
+
+const etiquetaTipo = computed(() => ETIQUETAS[props.tipo] || props.tipo)
+const sustantivo = computed(
+  () => SUSTANTIVOS[props.tipo] || { singular: 'registro', plural: 'registros' },
+)
 
 function primerArchivo(valor) {
   return Array.isArray(valor) ? valor[0] || null : valor || null
@@ -288,39 +306,56 @@ const reglasArchivo = [
   },
 ]
 
+// Las columnas dependen del tipo de importación: el backend manda `detalle`.
+const columnasDetalle = computed(() => {
+  const filas = preview.value.filas || []
+  const primera = filas.find((fila) => fila.detalle && Object.keys(fila.detalle).length)
+  return primera ? Object.keys(primera.detalle) : []
+})
+
+function filasTabla(filas) {
+  const columnas = columnasDetalle.value
+  return filas.slice(0, LIMITE_TABLA).map((fila) => {
+    const plano = {
+      fila: fila.fila,
+      avisos: fila.avisos || [],
+      motivos: fila.motivos || [],
+    }
+    columnas.forEach((columna, indice) => {
+      plano[`c${indice}`] = fila.detalle?.[columna] ?? ''
+    })
+    return plano
+  })
+}
+
 const filasNuevas = computed(() =>
-  preview.value.filas.filter((fila) => fila.estado === 'nueva').slice(0, LIMITE_TABLA),
+  filasTabla(preview.value.filas.filter((fila) => fila.estado === 'nueva')),
 )
 const filasError = computed(() =>
-  preview.value.filas.filter((fila) => fila.estado === 'error').slice(0, LIMITE_TABLA),
+  filasTabla(preview.value.filas.filter((fila) => fila.estado === 'error')),
 )
 const filasOcultas = computed(
   () => preview.value.nuevas > LIMITE_TABLA || preview.value.con_error > LIMITE_TABLA,
 )
 
-const cabecerasNuevas = [
-  { title: 'Fila', key: 'fila', width: 64 },
-  { title: 'CI', key: 'ci', width: 120 },
-  { title: 'Nombre y apellidos', key: 'persona' },
-  { title: 'Cargo', key: 'cargo' },
-  { title: 'Avisos', key: 'avisos' },
-]
+const cabecerasDetalle = computed(() =>
+  columnasDetalle.value.map((columna, indice) => ({ title: columna, key: `c${indice}` })),
+)
 
-const cabecerasErrores = [
+const cabecerasNuevas = computed(() => [
   { title: 'Fila', key: 'fila', width: 64 },
-  { title: 'CI', key: 'ci', width: 120 },
-  { title: 'Nombre y apellidos', key: 'persona' },
-  { title: 'Cargo', key: 'cargo' },
+  ...cabecerasDetalle.value,
+  { title: 'Avisos', key: 'avisos' },
+])
+
+const cabecerasErrores = computed(() => [
+  { title: 'Fila', key: 'fila', width: 64 },
+  ...cabecerasDetalle.value,
   { title: 'Motivo', key: 'motivos' },
-]
+])
 
 function plural(cantidad, singular, plural_) {
   return `${cantidad} ${cantidad === 1 ? singular : plural_}`
-}
-
-function nombreCompleto(fila) {
-  const nombre = [fila.nombre, fila.apellidos].filter(Boolean).join(' ')
-  return nombre || '—'
 }
 
 function reiniciar() {

@@ -8,8 +8,8 @@ from pydantic import ValidationError
 
 from app.core.errores import traducir_error_validacion
 from app.schemas.importacion import FilaPreview, TipoImportacion
-from app.services.importacion.lector import Fila
-from app.services.importacion.normalizacion import clave
+from app.services.importacion.lector import Fila, a_texto
+from app.services.importacion.normalizacion import a_booleano, clave
 
 
 @dataclass
@@ -28,6 +28,12 @@ class Contexto:
     ci_existentes: dict[str, str] = field(default_factory=dict)
     # Solo ASP: nombres ya registrados, para avisar de posibles duplicados.
     nombres_existentes: set[str] = field(default_factory=set)
+    # Cargos: nombre normalizado -> (nombre oficial, ámbito).
+    cargos_existentes: dict[str, tuple[str, str]] = field(default_factory=dict)
+    # Postas: nombre normalizado -> (id, nombre oficial, activa).
+    postas: dict[str, tuple[int, str, bool]] = field(default_factory=dict)
+    # Turnos: (posta_id, nombre normalizado, "HH:MM", "HH:MM") ya registrados.
+    turnos_existentes: set[tuple[int, str, str, str]] = field(default_factory=set)
 
 
 @dataclass
@@ -41,6 +47,10 @@ class ResultadoFila:
     motivos: list[str] = field(default_factory=list)
     avisos: list[str] = field(default_factory=list)
     valores: dict[str, str] = field(default_factory=dict)
+    # Columnas de la vista previa para este tipo de importación.
+    detalle: dict[str, str] = field(default_factory=dict)
+    # Identidad del registro dentro del archivo (para detectar repetidos).
+    clave_unica: str | None = None
 
     @property
     def valida(self) -> bool:
@@ -61,11 +71,52 @@ class ResultadoFila:
             nombre=self.nombre,
             apellidos=self.apellidos,
             cargo=self.cargo,
+            detalle=dict(self.detalle),
             estado="nueva" if self.valida else "error",
             motivos=list(self.motivos),
             avisos=list(self.avisos),
             valores=dict(self.valores) if incluir_valores and not self.valida else {},
         )
+
+
+def convertir(resultado: ResultadoFila, funcion, valor, *args):
+    """Aplica una conversión; el mensaje de ValueError se agrega a los motivos."""
+    try:
+        return funcion(valor, *args)
+    except ValueError as exc:
+        resultado.error(str(exc))
+        return None
+
+
+def texto_obligatorio(
+    resultado: ResultadoFila, valores: dict, campo: str, etiquetas: dict[str, str]
+) -> str | None:
+    texto = a_texto(valores.get(campo))
+    if not texto:
+        resultado.error(f"Falta el campo {etiquetas[campo]}.")
+    return texto
+
+
+def texto_opcional(valores: dict, campo: str) -> str | None:
+    return a_texto(valores.get(campo))
+
+
+def booleano(
+    valores: dict,
+    campo: str,
+    por_defecto: bool,
+    resultado: ResultadoFila,
+    etiquetas: dict[str, str],
+) -> bool:
+    """Lee Sí/No; una celda vacía toma el valor por defecto."""
+    crudo = valores.get(campo)
+    if crudo is None or (isinstance(crudo, str) and not crudo.strip()):
+        return por_defecto
+    valor = a_booleano(crudo)
+    if valor is None:
+        resultado.error(f"El campo {etiquetas[campo]} debe ser Sí o No.")
+        return por_defecto
+    return valor
 
 
 def texto_valor(valor: Any) -> str:

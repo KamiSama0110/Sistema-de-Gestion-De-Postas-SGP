@@ -8,7 +8,13 @@ porque el archivo lo escribe una persona y "Técnico Medio", "tecnico medio" y
 import re
 import unicodedata
 
-from app.models.enums import EscolaridadEnum, EstadoASPEnum, SexoEnum
+from app.models.enums import (
+    AmbitoCargoEnum,
+    EscolaridadEnum,
+    EstadoASPEnum,
+    SexoEnum,
+    TipoPostaEnum,
+)
 
 
 def sin_acentos(texto: str) -> str:
@@ -58,6 +64,31 @@ _ESTADO = {
     "baja_definitiva": EstadoASPEnum.baja_definitiva,
 }
 
+_AMBITO = {
+    "asp": AmbitoCargoEnum.asp,
+    "cuadro": AmbitoCargoEnum.cuadro,
+    "cuadros": AmbitoCargoEnum.cuadro,
+    "ambos": AmbitoCargoEnum.ambos,
+    "todos": AmbitoCargoEnum.ambos,
+    "ambas": AmbitoCargoEnum.ambos,
+    "asp y cuadros": AmbitoCargoEnum.ambos,
+    "asp y cuadro": AmbitoCargoEnum.ambos,
+}
+
+_TIPO_POSTA = {
+    "interior": TipoPostaEnum.interior,
+    "interiores": TipoPostaEnum.interior,
+    "perimetral": TipoPostaEnum.perimetral,
+    "perimetro": TipoPostaEnum.perimetral,
+    "perimetrica": TipoPostaEnum.perimetral,
+    "movil": TipoPostaEnum.movil,
+    "moviles": TipoPostaEnum.movil,
+    "punto critico": TipoPostaEnum.punto_critico,
+    "puntos criticos": TipoPostaEnum.punto_critico,
+    "critico": TipoPostaEnum.punto_critico,
+    "punto_critico": TipoPostaEnum.punto_critico,
+}
+
 _BOOLEANOS = {
     "si": True, "sí": True, "s": True, "1": True, "x": True,
     "true": True, "verdadero": True, "v": True,
@@ -88,6 +119,22 @@ def a_estado(valor: str) -> EstadoASPEnum:
     if resultado is None:
         raise ValueError(
             "El estado debe ser Activo, Suspendido, Baja temporal o Baja definitiva."
+        )
+    return resultado
+
+
+def a_ambito(valor: str) -> AmbitoCargoEnum:
+    resultado = _AMBITO.get(clave(valor))
+    if resultado is None:
+        raise ValueError("El ámbito debe ser ASP, Cuadro o Ambos.")
+    return resultado
+
+
+def a_tipo_posta(valor: str) -> TipoPostaEnum:
+    resultado = _TIPO_POSTA.get(clave(valor))
+    if resultado is None:
+        raise ValueError(
+            "El tipo de posta debe ser Interior, Perimetral, Móvil o Punto crítico."
         )
     return resultado
 

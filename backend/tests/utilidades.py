@@ -5,8 +5,8 @@ from io import BytesIO
 
 from openpyxl import Workbook
 
-from app.schemas.importacion import TipoImportacion
 from app.services.importacion.campos import campos_de
+from app.services.importacion.plantillas import HOJA_DATOS
 
 
 class FakeSession:
@@ -35,7 +35,7 @@ def construir_excel(tipo, filas, encabezados=None, hoja=None, titulo=None):
     campos = campos_de(tipo)
     libro = Workbook()
     activa = libro.active
-    activa.title = hoja or ("ASP" if tipo is TipoImportacion.asp else "Cuadros")
+    activa.title = hoja or HOJA_DATOS[tipo]
 
     fila_inicio = 1
     if titulo:

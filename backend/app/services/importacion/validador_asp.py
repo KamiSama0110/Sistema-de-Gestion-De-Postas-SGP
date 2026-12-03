@@ -8,8 +8,10 @@ from app.services.importacion.base import (
     Contexto,
     ResultadoFila,
     clave_nombre,
+    convertir,
     mensajes_validacion,
     resolver_cargo,
+    texto_obligatorio,
     valores_crudos,
 )
 from app.services.importacion.campos import etiquetas
@@ -20,19 +22,12 @@ from app.services.importacion.normalizacion import a_escolaridad, a_estado, a_se
 ETIQUETAS = etiquetas(TipoImportacion.asp)
 
 
-def _convertir(resultado: ResultadoFila, funcion, valor, *args):
-    try:
-        return funcion(valor, *args)
-    except ValueError as exc:
-        resultado.error(str(exc))
-        return None
-
-
-def _texto_obligatorio(resultado: ResultadoFila, valores: dict, campo: str):
-    texto = a_texto(valores.get(campo))
-    if not texto:
-        resultado.error(f"Falta el campo {ETIQUETAS[campo]}.")
-    return texto
+def _detalle(resultado: ResultadoFila) -> dict[str, str]:
+    return {
+        "CI": resultado.ci or "",
+        "Nombre": " ".join(p for p in (resultado.nombre, resultado.apellidos) if p),
+        "Cargo": resultado.cargo or "",
+    }
 
 
 class ValidadorASP:
@@ -47,34 +42,34 @@ class ValidadorASP:
         resultado.apellidos = a_texto(valores.get("apellidos"))
         resultado.cargo = a_texto(valores.get("cargo"))
 
-        ci = _convertir(resultado, a_ci, valores.get("ci"))
+        ci = convertir(resultado, a_ci, valores.get("ci"))
         if ci:
             resultado.ci = ci
 
-        nombre = _texto_obligatorio(resultado, valores, "nombre")
-        apellidos = _texto_obligatorio(resultado, valores, "apellidos")
+        nombre = texto_obligatorio(resultado, valores, "nombre", ETIQUETAS)
+        apellidos = texto_obligatorio(resultado, valores, "apellidos", ETIQUETAS)
 
-        fecha_nacimiento = _convertir(
+        fecha_nacimiento = convertir(
             resultado,
             a_fecha,
             valores.get("fecha_nacimiento"),
             ETIQUETAS["fecha_nacimiento"],
         )
-        fecha_ingreso = _convertir(
+        fecha_ingreso = convertir(
             resultado,
             a_fecha,
             valores.get("fecha_ingreso"),
             ETIQUETAS["fecha_ingreso"],
         )
 
-        sexo = _convertir(resultado, a_sexo, a_texto(valores.get("sexo")) or "")
-        escolaridad = _convertir(
+        sexo = convertir(resultado, a_sexo, a_texto(valores.get("sexo")) or "")
+        escolaridad = convertir(
             resultado, a_escolaridad, a_texto(valores.get("nivel_escolaridad")) or ""
         )
 
         estado_texto = a_texto(valores.get("estado"))
         if estado_texto:
-            estado = _convertir(resultado, a_estado, estado_texto)
+            estado = convertir(resultado, a_estado, estado_texto)
         else:
             estado = EstadoASPEnum.activo
 
@@ -95,6 +90,7 @@ class ValidadorASP:
                     "verifique que no sea un duplicado."
                 )
 
+        resultado.detalle = _detalle(resultado)
         if resultado.motivos:
             return resultado
 

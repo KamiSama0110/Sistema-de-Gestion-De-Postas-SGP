@@ -1,6 +1,9 @@
 <template>
   <div class="turnos-page mx-auto">
-    <div class="d-flex align-center justify-end mb-6">
+    <div class="d-flex flex-wrap align-center justify-end mb-6 ga-2">
+      <v-btn variant="tonal" prepend-icon="mdi-microsoft-excel" @click="dialogImportar = true">
+        Importar
+      </v-btn>
       <v-btn color="primary" prepend-icon="mdi-plus" @click="abrirCrear">
         Nuevo Turno
       </v-btn>
@@ -344,6 +347,8 @@
         </v-card-actions>
       </v-card>
     </v-dialog>
+
+    <ImportarDialog v-model="dialogImportar" tipo="turnos" @importado="alImportar" />
   </div>
 </template>
 
@@ -354,8 +359,22 @@ import { postaApi } from '../api/posta'
 import { normalizeApiError } from '../utils/error'
 import { useToast } from '../composables/useToast'
 import SkeletonList from '../components/SkeletonList.vue'
+import ImportarDialog from '../components/ImportarDialog.vue'
 
 const toast = useToast()
+const dialogImportar = ref(false)
+
+function alImportar(resumen) {
+  if (resumen?.creados) {
+    toast.success(
+      resumen.creados === 1
+        ? `Se importó 1 turno`
+        : `Se importaron ${resumen.creados} turnos`,
+    )
+  }
+  cargarTurnos()
+  cargarPostasList()
+}
 const { mobile, xs } = useDisplay()
 
 const turnos = ref([])

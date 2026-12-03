@@ -6,27 +6,26 @@ from app.schemas.importacion import CuadroImportCreate, TipoImportacion
 from app.services.importacion.base import (
     Contexto,
     ResultadoFila,
+    booleano,
     mensajes_validacion,
     resolver_cargo,
     valores_crudos,
 )
 from app.services.importacion.campos import etiquetas
 from app.services.importacion.lector import Fila, a_ci, a_texto
-from app.services.importacion.normalizacion import a_booleano, a_sexo
+from app.services.importacion.normalizacion import a_sexo
 
 
 ETIQUETAS = etiquetas(TipoImportacion.cuadros)
 
 
-def _booleano(valores: dict, campo: str, por_defecto: bool, resultado: ResultadoFila) -> bool:
-    crudo = valores.get(campo)
-    if crudo is None or (isinstance(crudo, str) and not crudo.strip()):
-        return por_defecto
-    valor = a_booleano(crudo)
-    if valor is None:
-        resultado.error(f"El campo {ETIQUETAS[campo]} debe ser Sí o No.")
-        return por_defecto
-    return valor
+def _detalle(resultado: ResultadoFila, area: str | None) -> dict[str, str]:
+    return {
+        "CI": resultado.ci or "",
+        "Nombre": " ".join(p for p in (resultado.nombre, resultado.apellidos) if p),
+        "Cargo": resultado.cargo or "",
+        "Área": area or "",
+    }
 
 
 class ValidadorCuadro:
@@ -72,14 +71,15 @@ class ValidadorCuadro:
         else:
             cargo_id = resolver_cargo(cargo_texto, contexto, resultado)
 
-        activo = _booleano(valores, "activo", True, resultado)
-        sin_guardia = _booleano(valores, "sin_guardia_vie_dom", False, resultado)
+        activo = booleano(valores, "activo", True, resultado, ETIQUETAS)
+        sin_guardia = booleano(valores, "sin_guardia_vie_dom", False, resultado, ETIQUETAS)
 
         if ci:
             dueno = contexto.ci_existentes.get(ci)
             if dueno:
                 resultado.error(f"El CI {ci} ya está registrado ({dueno}).")
 
+        resultado.detalle = _detalle(resultado, area)
         if resultado.motivos:
             return resultado
 

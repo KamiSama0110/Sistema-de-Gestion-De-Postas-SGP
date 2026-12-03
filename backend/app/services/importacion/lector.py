@@ -9,7 +9,7 @@ import io
 import re
 import zipfile
 from dataclasses import dataclass, field
-from datetime import date, datetime
+from datetime import date, datetime, time, timedelta
 from typing import Any, Iterator
 
 from openpyxl import load_workbook
@@ -21,7 +21,13 @@ from app.schemas.importacion import TipoImportacion
 
 MAX_FILAS = 2000
 MAX_BYTES = 2 * 1024 * 1024
-HOJAS = {TipoImportacion.asp: ("ASP", "Datos"), TipoImportacion.cuadros: ("Cuadros", "Datos")}
+HOJAS = {
+    TipoImportacion.asp: ("ASP", "Datos"),
+    TipoImportacion.cuadros: ("Cuadros", "Datos"),
+    TipoImportacion.cargos: ("Cargos", "Datos"),
+    TipoImportacion.postas: ("Postas", "Datos"),
+    TipoImportacion.turnos: ("Turnos", "Datos"),
+}
 
 FORMATOS_FECHA = (
     "%d/%m/%Y",
@@ -300,3 +306,65 @@ def a_fecha(valor: Any, etiqueta: str) -> date:
         )
 
     raise ValueError(f"{etiqueta}: no es una fecha válida. Use el formato DD/MM/AAAA.")
+
+
+def a_hora(valor: Any, etiqueta: str) -> time:
+    """Acepta una hora real, "HH:MM", "8:30" o una fracción del día (0-1)."""
+    if valor is None or (isinstance(valor, str) and not valor.strip()):
+        raise ValueError(f"Falta la {etiqueta.lower()}.")
+
+    if isinstance(valor, datetime):
+        return valor.time().replace(microsecond=0)
+    if isinstance(valor, time):
+        return valor.replace(microsecond=0)
+    if isinstance(valor, timedelta):
+        return (datetime.min + valor).time()
+
+    if isinstance(valor, (int, float)) and not isinstance(valor, bool):
+        # Excel guarda las horas como fracción de un día (0.5 = 12:00).
+        if not 0 <= float(valor) < 1:
+            raise ValueError(
+                f"{etiqueta}: no es una hora válida. Use el formato HH:MM."
+            )
+        minutos = round(float(valor) * 24 * 60)
+        return time(hour=(minutos // 60) % 24, minute=minutos % 60)
+
+    if isinstance(valor, str):
+        texto = valor.strip().lower().replace("h", ":").replace(".", ":")
+        if texto.endswith(":"):
+            texto = texto[:-1]
+        if " " in texto:  # "08:00:00 00:00" (como lo exporta Excel)
+            texto = texto.split(" ", 1)[0]
+        partes = texto.split(":")
+        if len(partes) == 1 and partes[0].isdigit():
+            partes.append("00")
+        if len(partes) in (2, 3) and all(p.isdigit() for p in partes):
+            try:
+                return time(
+                    hour=int(partes[0]),
+                    minute=int(partes[1]),
+                    second=int(partes[2]) if len(partes) == 3 else 0,
+                )
+            except ValueError:
+                pass
+        raise ValueError(f"{etiqueta}: no es una hora válida. Use el formato HH:MM.")
+
+    raise ValueError(f"{etiqueta}: no es una hora válida. Use el formato HH:MM.")
+
+
+def a_entero(valor: Any, etiqueta: str) -> int:
+    if valor is None or (isinstance(valor, str) and not valor.strip()):
+        raise ValueError(f"Falta la {etiqueta.lower()}.")
+    if isinstance(valor, bool):
+        raise ValueError(f"{etiqueta}: debe ser un número entero.")
+    if isinstance(valor, int):
+        return valor
+    if isinstance(valor, float):
+        if not valor.is_integer():
+            raise ValueError(f"{etiqueta}: debe ser un número entero.")
+        return int(valor)
+    if isinstance(valor, str):
+        texto = valor.strip()
+        if texto.lstrip("-").isdigit():
+            return int(texto)
+    raise ValueError(f"{etiqueta}: debe ser un número entero.")

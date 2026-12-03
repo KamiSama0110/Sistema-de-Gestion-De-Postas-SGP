@@ -3,6 +3,9 @@ import api from './index'
 const NOMBRE_POR_DEFECTO = {
   asp: 'plantilla_asp.xlsx',
   cuadros: 'plantilla_cuadros.xlsx',
+  cargos: 'plantilla_cargos.xlsx',
+  postas: 'plantilla_postas.xlsx',
+  turnos: 'plantilla_turnos.xlsx',
 }
 
 function nombreDeCabecera(headers, porDefecto) {

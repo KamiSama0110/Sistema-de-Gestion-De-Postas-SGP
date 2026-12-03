@@ -33,9 +33,21 @@ def cliente(monkeypatch):
     async def nombres(sesion):
         return set()
 
+    async def cargos_existentes(sesion):
+        return {"jefe de turno": ("Jefe de turno", "ambos")}
+
+    async def postas(sesion):
+        return {"posta central": (1, "Posta Central", True)}
+
+    async def turnos(sesion):
+        return set()
+
     monkeypatch.setattr(servicio, "_cargos_por_ambito", cargos)
     monkeypatch.setattr(servicio, "_ci_existentes", ci)
     monkeypatch.setattr(servicio, "_nombres_existentes", nombres)
+    monkeypatch.setattr(servicio, "_cargos_existentes", cargos_existentes)
+    monkeypatch.setattr(servicio, "_postas_por_nombre", postas)
+    monkeypatch.setattr(servicio, "_turnos_por_posta", turnos)
 
     async def sesion():
         yield db
@@ -57,6 +69,22 @@ def test_plantilla_por_http(cliente):
     assert "plantilla_asp.xlsx" in respuesta.headers["content-disposition"]
     libro = load_workbook(BytesIO(respuesta.content))
     assert libro.sheetnames[0] == "ASP"
+
+
+@pytest.mark.parametrize(
+    "tipo,hoja,nombre",
+    [
+        ("cargos", "Cargos", "plantilla_cargos.xlsx"),
+        ("postas", "Postas", "plantilla_postas.xlsx"),
+        ("turnos", "Turnos", "plantilla_turnos.xlsx"),
+    ],
+)
+def test_plantillas_de_catalogos_por_http(cliente, tipo, hoja, nombre):
+    respuesta = cliente.get(f"/api/v1/importaciones/{tipo}/plantilla")
+    assert respuesta.status_code == 200, respuesta.text
+    assert nombre in respuesta.headers["content-disposition"]
+    libro = load_workbook(BytesIO(respuesta.content))
+    assert libro.sheetnames[0] == hoja
 
 
 def test_tipo_desconocido_da_422(cliente):

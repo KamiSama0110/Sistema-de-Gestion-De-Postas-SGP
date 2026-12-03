@@ -1,6 +1,9 @@
 <template>
   <div class="asp-page mx-auto">
-    <div class="d-flex align-center justify-end mb-6">
+    <div class="d-flex align-center justify-end ga-2 mb-6">
+      <v-btn variant="tonal" prepend-icon="mdi-microsoft-excel" @click="dialogImportar = true">
+        Importar
+      </v-btn>
       <v-btn color="primary" prepend-icon="mdi-plus" @click="abrirCrear">
         Nuevo ASP
       </v-btn>
@@ -488,6 +491,8 @@
       </v-card>
     </v-dialog>
 
+    <ImportarDialog v-model="dialogImportar" tipo="asp" @importado="alImportar" />
+
     <!-- Dialog cambiar estado -->
     <v-dialog v-model="dialogEstado" :max-width="xs ? undefined : 420" :fullscreen="xs" persistent>
       <v-card rounded="lg">
@@ -554,6 +559,7 @@ import { cargoApi } from '../api/cargo'
 import { normalizeApiError } from '../utils/error'
 import { soloDigitos } from '../utils/formatters'
 import { useToast } from '../composables/useToast'
+import ImportarDialog from '../components/ImportarDialog.vue'
 import SkeletonList from '../components/SkeletonList.vue'
 
 const toast = useToast()
@@ -612,6 +618,7 @@ const dialogFicha = ref(false)
 const fichaAsp = ref(null)
 
 const dialogEstado = ref(false)
+const dialogImportar = ref(false)
 const aspEstado = ref(null)
 const avisoGuardias = ref(null)
 const guardandoEstado = ref(false)
@@ -805,6 +812,14 @@ const onBuscar = debounce(() => {
   pagina.value = 1
   cargarAsps()
 }, 300)
+
+function alImportar(resumen) {
+  if (resumen?.creados) {
+    toast.success(`Se importaron ${resumen.creados} ASP`)
+  }
+  cargarAsps()
+  cargarCargos()
+}
 
 async function cargarCargos() {
   try {

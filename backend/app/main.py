@@ -11,7 +11,7 @@ from app.core.database import AsyncSessionLocal
 from app.core.limiter import limiter
 from app.core.errores import manejar_error_http, manejar_error_validacion, manejar_limite_solicitudes
 from app.services.auth_service import crear_admin_inicial
-from app.routers import auth, dashboard, asp, cargo, posta, guardia, reporte, reporte_cuadro, auditoria, cuadro, franja, feriado, plan, guardia_cuadro, incidencias_cuadro, mis_guardias
+from app.routers import auth, dashboard, asp, cargo, posta, guardia, reporte, reporte_cuadro, auditoria, cuadro, franja, feriado, plan, guardia_cuadro, incidencias_cuadro, mis_guardias, importacion
 import app.services.auditoria_service
 
 logger = logging.getLogger(__name__)
@@ -94,6 +94,7 @@ app.include_router(plan.router, prefix="/api/v1")
 app.include_router(guardia_cuadro.router, prefix="/api/v1")
 app.include_router(incidencias_cuadro.router, prefix="/api/v1")
 app.include_router(mis_guardias.router, prefix="/api/v1")
+app.include_router(importacion.router, prefix="/api/v1")
 
 
 @app.get("/")

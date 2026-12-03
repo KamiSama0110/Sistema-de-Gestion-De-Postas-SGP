@@ -1,6 +1,9 @@
 <template>
   <div class="cuadros-page mx-auto">
-    <div class="d-flex align-center justify-end mb-6">
+    <div class="d-flex align-center justify-end ga-2 mb-6">
+      <v-btn variant="tonal" prepend-icon="mdi-microsoft-excel" @click="dialogImportar = true">
+        Importar
+      </v-btn>
       <v-btn color="primary" prepend-icon="mdi-plus" @click="abrirCrear">
         Nuevo Cuadro
       </v-btn>
@@ -418,6 +421,8 @@
       </v-card>
     </v-dialog>
 
+    <ImportarDialog v-model="dialogImportar" tipo="cuadros" @importado="alImportar" />
+
     <!-- Dialog cuenta de acceso -->
     <v-dialog v-model="dialogCuenta" :max-width="xs ? undefined : 460" :fullscreen="xs" persistent>
       <v-card rounded="lg">
@@ -544,6 +549,7 @@ import { cargoApi } from '../api/cargo'
 import { extractFieldErrors, normalizeApiError } from '../utils/error'
 import { soloDigitos } from '../utils/formatters'
 import { useToast } from '../composables/useToast'
+import ImportarDialog from '../components/ImportarDialog.vue'
 import SkeletonList from '../components/SkeletonList.vue'
 
 const toast = useToast()
@@ -584,6 +590,7 @@ const avisoDesasignadas = ref(null)
 const avisoBloqueo = ref(null)
 
 const dialogCuenta = ref(false)
+const dialogImportar = ref(false)
 const cuentaCuadro = ref(null)
 const cuenta = ref(null)
 const cargandoCuenta = ref(false)
@@ -637,6 +644,14 @@ const onBuscar = debounce(() => {
   pagina.value = 1
   cargarCuadros()
 }, 300)
+
+function alImportar(resumen) {
+  if (resumen?.creados) {
+    toast.success(`Se importaron ${resumen.creados} cuadros`)
+  }
+  cargarCuadros()
+  cargarCargos()
+}
 
 async function cargarCargos() {
   try {

@@ -15,6 +15,10 @@ logger = logging.getLogger(__name__)
 
 current_user_var: ContextVar[str] = ContextVar("current_user", default="admin")
 
+# Origen del cambio: la importación desde Excel marca sus altas como "importar"
+# para poder distinguirlas en la auditoría.
+origen_var: ContextVar[str] = ContextVar("origen_cambio", default="manual")
+
 _tablas_excluidas: set[str] = {"novedad", "refresh_token"}
 
 _columnas_sensibles: set[str] = {"hashed_password", "token_hash"}
@@ -112,6 +116,7 @@ def _after_flush(session, flush_context):
         return
 
     user = current_user_var.get()
+    accion = "importar" if origen_var.get() == "importar" else "crear"
 
     for obj in _objetos_nuevos_pendientes:
         tabla = inspect(obj).mapper.local_table.name
@@ -126,7 +131,7 @@ def _after_flush(session, flush_context):
                 usuario=user,
                 entidad=inspect(obj).mapper.class_.__name__,
                 entidad_id=pk,
-                accion="crear",
+                accion=accion,
                 datos_anteriores=None,
                 datos_nuevos=_serializar_objeto(obj),
             )

@@ -1,0 +1,290 @@
+"""Pruebas de autenticación: login, refresh, logout y cambio de contraseña."""
+
+from datetime import datetime, timedelta
+
+from conftest import CLAVE_ADMIN
+from fabricas import CI_MASCULINO, crear_cargo, crear_cuadro
+from app.core.security import create_access_token
+from app.models.usuario import Usuario
+
+
+def _login(cliente, username="admin", password=CLAVE_ADMIN):
+    return cliente.post(
+        "/api/v1/auth/login", json={"username": username, "password": password}
+    )
+
+
+def test_login_correcto_devuelve_tokens(cliente, admin):
+    respuesta = _login(cliente)
+    assert respuesta.status_code == 200
+    cuerpo = respuesta.json()
+    assert cuerpo["token_type"] == "bearer"
+    assert cuerpo["access_token"]
+    assert cuerpo["refresh_token"]
+
+
+def test_login_con_password_incorrecta(cliente, admin):
+    respuesta = _login(cliente, password="otra-clave")
+    assert respuesta.status_code == 401
+    assert respuesta.json()["detail"] == "Usuario o contraseña incorrectos"
+
+
+def test_login_con_usuario_inexistente(cliente, admin):
+    respuesta = _login(cliente, username="fantasma")
+    assert respuesta.status_code == 401
+
+
+def test_login_de_usuario_inactivo(cliente, admin, bd, hash_admin):
+    bd.agregar(
+        Usuario(
+            username="inactivo",
+            hashed_password=hash_admin,
+            rol="admin",
+            activo=False,
+        )
+    )
+    respuesta = _login(cliente, username="inactivo")
+    assert respuesta.status_code == 401
+
+
+def test_me_devuelve_datos_del_usuario(cliente, admin):
+    token = _login(cliente).json()["access_token"]
+    respuesta = cliente.get(
+        "/api/v1/auth/me", headers={"Authorization": f"Bearer {token}"}
+    )
+    assert respuesta.status_code == 200
+    cuerpo = respuesta.json()
+    assert cuerpo["username"] == "admin"
+    assert cuerpo["rol"] == "admin"
+    assert cuerpo["activo"] is True
+
+
+def test_me_rechaza_token_invalido(cliente, admin):
+    respuesta = cliente.get(
+        "/api/v1/auth/me", headers={"Authorization": "Bearer no-es-un-token"}
+    )
+    assert respuesta.status_code == 401
+
+
+def test_me_rechaza_usuario_inactivo(cliente, admin, bd, hash_admin):
+    bd.agregar(
+        Usuario(
+            username="bloqueado",
+            hashed_password=hash_admin,
+            rol="admin",
+            activo=False,
+        )
+    )
+    token = create_access_token({"sub": "bloqueado"})
+    respuesta = cliente.get(
+        "/api/v1/auth/me", headers={"Authorization": f"Bearer {token}"}
+    )
+    assert respuesta.status_code == 401
+    assert respuesta.json()["detail"] == "Usuario no encontrado o inactivo"
+
+
+def test_refresh_rota_el_token(cliente, admin):
+    tokens = _login(cliente).json()
+
+    respuesta = cliente.post(
+        "/api/v1/auth/refresh", json={"refresh_token": tokens["refresh_token"]}
+    )
+    assert respuesta.status_code == 200
+    nuevos = respuesta.json()
+    assert nuevos["refresh_token"] != tokens["refresh_token"]
+
+    # El refresh anterior ya no sirve.
+    repetido = cliente.post(
+        "/api/v1/auth/refresh", json={"refresh_token": tokens["refresh_token"]}
+    )
+    assert repetido.status_code == 401
+    assert "sesión expiró" in repetido.json()["detail"]
+
+
+def test_refresh_con_token_desconocido(cliente, admin):
+    respuesta = cliente.post(
+        "/api/v1/auth/refresh", json={"refresh_token": "token-inventado"}
+    )
+    assert respuesta.status_code == 401
+
+
+def test_refresh_de_usuario_inactivo(cliente, admin, bd, hash_admin):
+    usuario = bd.agregar(
+        Usuario(
+            username="temporal",
+            hashed_password=hash_admin,
+            rol="admin",
+            activo=True,
+        )
+    )
+    tokens = _login(cliente, username="temporal").json()
+
+    def _desactivar(sesion):
+        from sqlalchemy import select
+
+        async def _run(s):
+            resultado = await s.execute(select(Usuario).where(Usuario.id == usuario.id))
+            resultado.scalar_one().activo = False
+
+        return _run(sesion)
+
+    bd.ejecutar(_desactivar)
+
+    respuesta = cliente.post(
+        "/api/v1/auth/refresh", json={"refresh_token": tokens["refresh_token"]}
+    )
+    assert respuesta.status_code == 401
+    assert respuesta.json()["detail"] == "Usuario no encontrado o inactivo"
+
+
+def test_logout_revoca_el_access_token(cliente, admin):
+    tokens = _login(cliente).json()
+    cabeceras = {"Authorization": f"Bearer {tokens['access_token']}"}
+
+    salida = cliente.post(
+        "/api/v1/auth/logout",
+        json={"refresh_token": tokens["refresh_token"]},
+        headers=cabeceras,
+    )
+    assert salida.status_code == 200
+
+    despues = cliente.get("/api/v1/auth/me", headers=cabeceras)
+    assert despues.status_code == 401
+    assert despues.json()["detail"] == "La sesión fue cerrada. Inicie sesión de nuevo"
+
+    # El refresh token también quedó revocado.
+    intento = cliente.post(
+        "/api/v1/auth/refresh", json={"refresh_token": tokens["refresh_token"]}
+    )
+    assert intento.status_code == 401
+
+
+def test_cambiar_contrasena_con_actual_incorrecta(cliente, admin):
+    tokens = _login(cliente).json()
+    respuesta = cliente.patch(
+        "/api/v1/auth/cambiar-contrasena",
+        json={"password_actual": "no-es", "password_nueva": "NuevaClave123"},
+        headers={"Authorization": f"Bearer {tokens['access_token']}"},
+    )
+    assert respuesta.status_code == 400
+
+
+def test_cambiar_contrasena_y_entrar_con_la_nueva(cliente, admin):
+    tokens = _login(cliente).json()
+    respuesta = cliente.patch(
+        "/api/v1/auth/cambiar-contrasena",
+        json={"password_actual": CLAVE_ADMIN, "password_nueva": "NuevaClave123"},
+        headers={"Authorization": f"Bearer {tokens['access_token']}"},
+    )
+    assert respuesta.status_code == 200
+
+    assert _login(cliente, password=CLAVE_ADMIN).status_code == 401
+    assert _login(cliente, password="NuevaClave123").status_code == 200
+
+
+def test_cambiar_contrasena_rechaza_clave_debil(cliente, admin):
+    token = _login(cliente).json()["access_token"]
+    respuesta = cliente.patch(
+        "/api/v1/auth/cambiar-contrasena",
+        json={"password_actual": CLAVE_ADMIN, "password_nueva": "corta"},
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert respuesta.status_code == 422
+
+
+def test_cuadro_inactivo_no_puede_entrar(cliente_admin, bd, hash_admin):
+    cargo = crear_cargo(cliente_admin)
+    cuadro = crear_cuadro(cliente_admin, cargo_id=cargo["id"])
+
+    def _desactivar(sesion):
+        from sqlalchemy import select
+
+        from app.models.cuadro import Cuadro
+
+        async def _run(s):
+            resultado = await s.execute(select(Cuadro).where(Cuadro.id == cuadro["id"]))
+            resultado.scalar_one().activo = False
+
+        return _run(sesion)
+
+    bd.ejecutar(_desactivar)
+    bd.agregar(
+        Usuario(
+            username="cuadro.inactivo",
+            hashed_password=hash_admin,
+            rol="cuadro",
+            cuadro_id=cuadro["id"],
+            activo=True,
+        )
+    )
+
+    respuesta = _login(cliente_admin, username="cuadro.inactivo")
+    assert respuesta.status_code == 401
+
+
+def test_admin_no_puede_usar_endpoints_de_cuadro(cliente_admin, admin):
+    respuesta = cliente_admin.get("/api/v1/mis-guardias")
+    assert respuesta.status_code == 403
+    assert respuesta.json()["detail"] == "Se requiere rol de cuadro"
+
+
+def test_cuadro_no_puede_usar_endpoints_de_admin(cliente_admin, bd, hash_admin):
+    cargo = crear_cargo(cliente_admin)
+    cuadro = crear_cuadro(cliente_admin, cargo_id=cargo["id"], ci=CI_MASCULINO)
+    bd.agregar(
+        Usuario(
+            username="cuadro.uno",
+            hashed_password=hash_admin,
+            rol="cuadro",
+            cuadro_id=cuadro["id"],
+            activo=True,
+        )
+    )
+    token = create_access_token({"sub": "cuadro.uno"})
+    respuesta = cliente_admin.get(
+        "/api/v1/asp", headers={"Authorization": f"Bearer {token}"}
+    )
+    assert respuesta.status_code == 403
+    assert respuesta.json()["detail"] == "Se requiere rol de administrador"
+
+
+def test_me_de_cuadro_incluye_sus_datos(cliente_admin, bd, hash_admin):
+    cargo = crear_cargo(cliente_admin)
+    cuadro = crear_cuadro(cliente_admin, cargo_id=cargo["id"])
+    bd.agregar(
+        Usuario(
+            username="cuadro.dos",
+            hashed_password=hash_admin,
+            rol="cuadro",
+            cuadro_id=cuadro["id"],
+            activo=True,
+        )
+    )
+    token = create_access_token({"sub": "cuadro.dos"})
+    respuesta = cliente_admin.get(
+        "/api/v1/auth/me", headers={"Authorization": f"Bearer {token}"}
+    )
+    assert respuesta.status_code == 200
+    cuerpo = respuesta.json()
+    assert cuerpo["rol"] == "cuadro"
+    assert cuerpo["cuadro"]["nombre"] == "Luis"
+    assert cuerpo["cuadro"]["area"] == "Seguridad"
+
+
+def test_ultimo_acceso_se_actualiza_al_entrar(cliente, admin, bd):
+    _login(cliente)
+    from app.models.usuario import Usuario as ModeloUsuario
+
+    def _leer(sesion):
+        from sqlalchemy import select
+
+        async def _run(s):
+            return (
+                await s.execute(select(ModeloUsuario).where(ModeloUsuario.id == admin.id))
+            ).scalar_one()
+
+        return _run(sesion)
+
+    usuario = bd.ejecutar(_leer)
+    assert usuario.ultimo_acceso is not None
+    assert usuario.ultimo_acceso > datetime.now() - timedelta(minutes=5)

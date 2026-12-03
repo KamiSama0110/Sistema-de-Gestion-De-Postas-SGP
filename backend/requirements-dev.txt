@@ -1,0 +1,13 @@
+# Dependencias solo para desarrollo y pruebas.
+#
+#   pip install -r requirements.txt -r requirements-dev.txt
+#
+# `aiosqlite` permite que la suite corra sobre SQLite en memoria/archivo sin
+# necesidad de un PostgreSQL levantado. `httpx` es el cliente que usa
+# `TestClient` de FastAPI para hablar con la aplicación en las pruebas.
+
+-r requirements.txt
+
+aiosqlite==0.22.1
+httpx==0.29.0
+pytest==9.2.0

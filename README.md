@@ -43,6 +43,7 @@ Aplicación web para planificar, controlar y reportar las guardias de seguridad 
 - [API](#api)
 - [Estructura del proyecto](#estructura-del-proyecto)
 - [Comandos útiles](#comandos-útiles)
+- [Pruebas](#pruebas)
 - [Estado del proyecto](#estado-del-proyecto)
 
 ---
@@ -367,8 +368,11 @@ SGP/
 │   │   ├── routers/        # Endpoints FastAPI montados en /api/v1
 │   │   └── utils/          # Utilidades compartidas (validaciones, regla de cierre de 24 h)
 │   ├── alembic/            # Migraciones
+│   ├── tests/              # Suite de pytest (ver backend/tests/README.md)
 │   ├── seed.py             # Datos de prueba
-│   └── requirements.txt
+│   ├── pytest.ini
+│   ├── requirements.txt
+│   └── requirements-dev.txt
 └── frontend/
     └── src/
         ├── api/            # Clientes Axios por entidad
@@ -396,6 +400,7 @@ SGP/
 | `alembic revision --autogenerate -m "descripción"` | Genera una migración nueva. |
 | `alembic downgrade base` | Revierte todas las migraciones. |
 | `python seed.py` | Recrea la base de datos con datos de prueba. |
+| `python -m pytest` | Corre la suite de pruebas (no necesita PostgreSQL). |
 
 ### Frontend (desde `frontend/`)
 
@@ -406,6 +411,29 @@ SGP/
 | `npm run preview` | Sirve localmente la compilación de producción. |
 | `npm run lint` | oxlint y ESLint con corrección automática. |
 | `npm run format` | Formatea el código con Prettier. |
+
+---
+
+## Pruebas
+
+El backend tiene una suite de **315 pruebas** con `pytest` que cubre la API
+completa —autenticación, catálogos, guardias de ASP y de cuadros, planes,
+incidencias, panel, reportes, auditoría e importación desde Excel— y las
+utilidades compartidas.
+
+```bash
+cd backend
+pip install -r requirements-dev.txt
+python -m pytest
+```
+
+Corren contra un SQLite temporal, sin PostgreSQL ni servidor levantado, y cada
+prueba parte de una base vacía. El detalle de la infraestructura, los fixtures
+disponibles y las limitaciones está en
+[`backend/tests/README.md`](backend/tests/README.md).
+
+El frontend se valida con `npm run build`, `npx oxlint src` y `npx eslint src`;
+todavía no tiene pruebas automatizadas.
 
 ---
 
@@ -420,6 +448,8 @@ SGP/
 - Panel principal unificado con alertas accionables y reglas de cálculo coherentes con los reportes.
 - Exportación de reportes a PDF y Excel.
 - Interfaz y mensajes de error del backend completamente en español.
+- Suite de 315 pruebas automáticas del backend (`pytest` sobre SQLite) y lint del
+  frontend sin avisos.
 
 ### Limitaciones conocidas
 

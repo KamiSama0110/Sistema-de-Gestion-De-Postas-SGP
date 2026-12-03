@@ -568,10 +568,6 @@ function guardiaEstadoLabel(estado) {
   return guardiaEstados[estado]?.label || estado
 }
 
-function guardiaEstadoIcon(estado) {
-  return guardiaEstados[estado]?.icon || 'mdi-help'
-}
-
 function diaSemanaLabel(dia) {
   return DIAS_SEMANA_LARGO[dia] || ''
 }

@@ -242,10 +242,6 @@ function estadoLabel(estado) {
   return estadosInfo[estado]?.label || estado
 }
 
-function estadoIcon(estado) {
-  return estadosInfo[estado]?.icon || 'mdi-help'
-}
-
 function toDate(value) {
   if (!value) return null
   if (value instanceof Date) return value

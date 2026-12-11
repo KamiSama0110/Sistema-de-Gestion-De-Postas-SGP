@@ -11,6 +11,7 @@ from app.core.database import AsyncSessionLocal
 from app.core.limiter import limiter
 from app.core.errores import manejar_error_http, manejar_error_validacion, manejar_limite_solicitudes
 from app.services.auth_service import crear_admin_inicial
+from app.services.token_service import limpiar_access_tokens_expirados
 from app.routers import auth, dashboard, asp, cargo, posta, guardia, reporte, reporte_cuadro, auditoria, cuadro, franja, feriado, plan, guardia_cuadro, incidencias_cuadro, mis_guardias, importacion
 import app.services.auditoria_service
 
@@ -30,6 +31,15 @@ async def lifespan(app: FastAPI):
     else:
         async with AsyncSessionLocal() as db:
             await crear_admin_inicial(db)
+
+    try:
+        async with AsyncSessionLocal() as db:
+            eliminados = await limpiar_access_tokens_expirados(db)
+            await db.commit()
+            if eliminados:
+                logger.info("Limpieza de access tokens expirados: %s", eliminados)
+    except Exception:
+        logger.exception("No se pudo limpiar la blacklist de access tokens expirados")
 
     yield
 

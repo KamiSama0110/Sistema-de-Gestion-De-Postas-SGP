@@ -288,3 +288,108 @@ def test_ultimo_acceso_se_actualiza_al_entrar(cliente, admin, bd):
     usuario = bd.ejecutar(_leer)
     assert usuario.ultimo_acceso is not None
     assert usuario.ultimo_acceso > datetime.now() - timedelta(minutes=5)
+
+
+def test_logout_persiste_revocacion_en_bd(cliente, admin, bd):
+    from app.core.security import decode_access_token
+    from app.models.access_token_revocado import AccessTokenRevocado
+
+    tokens = _login(cliente).json()
+    jti = decode_access_token(tokens["access_token"])["jti"]
+
+    respuesta = cliente.post(
+        "/api/v1/auth/logout",
+        json={"refresh_token": tokens["refresh_token"]},
+        headers={"Authorization": f"Bearer {tokens['access_token']}"},
+    )
+    assert respuesta.status_code == 200
+
+    def _contar(sesion):
+        from sqlalchemy import select, func
+
+        async def _run(s):
+            result = await s.execute(
+                select(func.count())
+                .select_from(AccessTokenRevocado)
+                .where(AccessTokenRevocado.jti == jti)
+            )
+            return result.scalar_one()
+
+        return _run(sesion)
+
+    assert bd.ejecutar(_contar) == 1
+
+
+def test_token_revocado_rechazado_tras_logout(cliente, admin):
+    tokens = _login(cliente).json()
+    cabeceras = {"Authorization": f"Bearer {tokens['access_token']}"}
+
+    salida = cliente.post(
+        "/api/v1/auth/logout",
+        json={"refresh_token": tokens["refresh_token"]},
+        headers=cabeceras,
+    )
+    assert salida.status_code == 200
+
+    respuesta = cliente.get("/api/v1/auth/me", headers=cabeceras)
+    assert respuesta.status_code == 401
+    assert respuesta.json()["detail"] == "La sesión fue cerrada. Inicie sesión de nuevo"
+
+
+def test_revocacion_no_depende_de_memoria(cliente, admin, bd):
+    from app.core.security import decode_access_token
+    from app.models.access_token_revocado import AccessTokenRevocado
+
+    tokens = _login(cliente).json()
+    payload = decode_access_token(tokens["access_token"])
+    expires_at = datetime.fromtimestamp(payload["exp"])
+    bd.agregar(
+        AccessTokenRevocado(
+            jti=payload["jti"],
+            expires_at=expires_at,
+        )
+    )
+
+    respuesta = cliente.get(
+        "/api/v1/auth/me",
+        headers={"Authorization": f"Bearer {tokens['access_token']}"},
+    )
+    assert respuesta.status_code == 401
+    assert respuesta.json()["detail"] == "La sesión fue cerrada. Inicie sesión de nuevo"
+
+
+def test_limpieza_borra_solo_expiradas(bd):
+    from app.models.access_token_revocado import AccessTokenRevocado
+    from app.services.token_service import limpiar_access_tokens_expirados
+
+    ahora = datetime.utcnow()
+    bd.agregar(
+        AccessTokenRevocado(jti="expirado-jti", expires_at=ahora - timedelta(hours=1)),
+        AccessTokenRevocado(jti="vigente-jti", expires_at=ahora + timedelta(hours=1)),
+    )
+
+    def _limpiar(sesion):
+        async def _run(s):
+            eliminados = await limpiar_access_tokens_expirados(s)
+            await s.commit()
+            return eliminados
+
+        return _run(sesion)
+
+    eliminados = bd.ejecutar(_limpiar)
+    assert eliminados == 1
+
+    def _contar_vigente(sesion):
+        from sqlalchemy import func, select
+
+        async def _run(s):
+            result = await s.execute(
+                select(func.count())
+                .select_from(AccessTokenRevocado)
+                .where(AccessTokenRevocado.jti == "vigente-jti")
+            )
+            return result.scalar_one()
+
+        return _run(sesion)
+
+    assert bd.ejecutar(_contar_vigente) == 1

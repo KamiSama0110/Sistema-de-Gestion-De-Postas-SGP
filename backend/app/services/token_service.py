@@ -1,11 +1,12 @@
 from datetime import UTC, datetime, timedelta
 
 from fastapi import HTTPException, status
-from sqlalchemy import select, update
+from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 from app.core.security import generate_refresh_token, hash_refresh_token
+from app.models.access_token_revocado import AccessTokenRevocado
 from app.models.refresh_token import RefreshToken
 
 
@@ -102,3 +103,29 @@ async def revocar_todos_refresh_tokens(db: AsyncSession, usuario_id: int) -> Non
         .values(revocado_en=_ahora_utc())
     )
     await db.commit()
+
+
+async def revocar_access_token(db: AsyncSession, jti: str, expires_at: datetime) -> None:
+    if not jti:
+        return
+    existente = await db.execute(
+        select(AccessTokenRevocado.id).where(AccessTokenRevocado.jti == jti)
+    )
+    if existente.scalar_one_or_none() is None:
+        db.add(AccessTokenRevocado(jti=jti, expires_at=expires_at))
+
+
+async def access_token_revocado(db: AsyncSession, jti: str) -> bool:
+    if not jti:
+        return False
+    result = await db.execute(
+        select(AccessTokenRevocado.id).where(AccessTokenRevocado.jti == jti)
+    )
+    return result.scalar_one_or_none() is not None
+
+
+async def limpiar_access_tokens_expirados(db: AsyncSession) -> int:
+    result = await db.execute(
+        delete(AccessTokenRevocado).where(AccessTokenRevocado.expires_at < _ahora_utc())
+    )
+    return int(result.rowcount or 0)

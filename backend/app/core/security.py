@@ -8,24 +8,14 @@ import jwt
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import select
-from sqlalchemy.orm import selectinload
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 
 from app.core.config import settings
 from app.core.database import get_db
 from app.models.usuario import Usuario
 
 bearer_scheme = HTTPBearer()
-
-token_blacklist: set[str] = set()
-
-
-def revoke_token(jti: str) -> None:
-    token_blacklist.add(jti)
-
-
-def is_token_revoked(jti: str) -> bool:
-    return jti in token_blacklist
 
 
 def get_token(
@@ -100,7 +90,9 @@ async def get_current_user(
             detail="La sesión no es válida. Inicie sesión de nuevo",
         )
     jti = payload.get("jti", "")
-    if is_token_revoked(jti):
+    from app.services.token_service import access_token_revocado
+
+    if await access_token_revocado(db, jti):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="La sesión fue cerrada. Inicie sesión de nuevo",

@@ -1,32 +1,42 @@
+from datetime import datetime, timezone
+
 from fastapi import APIRouter, Depends, HTTPException, Request, status
-from app.core.security import get_token, revoke_token, decode_access_token, set_current_user, get_current_user
 from sqlalchemy.ext.asyncio import AsyncSession
+
 from app.core.database import get_db
-from app.core.security import create_access_token
+from app.core.limiter import limiter
+from app.core.security import (
+    create_access_token,
+    decode_access_token,
+    get_current_user,
+    get_token,
+    set_current_user,
+)
+from app.models.usuario import Usuario
 from app.schemas.auth import (
-    LoginRequest,
-    TokenResponse,
     CambiarPasswordRequest,
+    LoginRequest,
+    LogoutRequest,
     MensajeResponse,
     RefreshRequest,
-    LogoutRequest,
+    TokenResponse,
 )
+from app.services.auditoria_service import registrar_evento_auth
 from app.services.auth_service import (
-    autenticar_usuario,
     actualizar_ultimo_acceso,
+    autenticar_usuario,
     cambiar_password,
     get_usuario_by_id,
 )
 from app.services.token_service import (
     crear_refresh_token,
+    limpiar_access_tokens_expirados,
     obtener_usuario_id_por_token,
-    rotar_refresh_token,
+    revocar_access_token,
     revocar_refresh_token,
     revocar_todos_refresh_tokens,
+    rotar_refresh_token,
 )
-from app.services.auditoria_service import registrar_evento_auth
-from app.models.usuario import Usuario
-from app.core.limiter import limiter
 
 router = APIRouter(prefix="/auth", tags=["Autenticación"])
 
@@ -88,9 +98,17 @@ async def logout(
 ):
     payload = decode_access_token(token)
     if payload:
-        revoke_token(payload.get("jti", ""))
+        jti = payload.get("jti", "")
+        exp = payload.get("exp")
+        expires_at = (
+            datetime.fromtimestamp(exp, tz=timezone.utc).replace(tzinfo=None)
+            if exp is not None
+            else datetime.now(timezone.utc).replace(tzinfo=None)
+        )
+        await revocar_access_token(db, jti, expires_at)
     if datos and datos.refresh_token:
         await revocar_refresh_token(db, datos.refresh_token)
+    await limpiar_access_tokens_expirados(db)
     await registrar_evento_auth(db, "logout")
     await db.commit()
     return MensajeResponse(mensaje="Sesión cerrada correctamente")

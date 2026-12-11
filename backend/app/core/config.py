@@ -1,7 +1,20 @@
+import logging
 from urllib.parse import quote_plus
 
-from pydantic import Field
+from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+logger = logging.getLogger(__name__)
+
+_CONTRASENAS_DEMO = {
+    "admin",
+    "admin1234",
+    "admin12345",
+    "password",
+    "12345678",
+    "sgp_password",
+    "cambiar",
+}
 
 
 class Settings(BaseSettings):
@@ -51,6 +64,19 @@ class Settings(BaseSettings):
 
     # Panel del cuadro
     MAX_GUARDIAS_CUADRO_POR_MES: int = 1
+
+    @model_validator(mode="after")
+    def _rechazar_contrasena_demo_admin(self):
+        if self.ADMIN_PASSWORD.strip().lower() in _CONTRASENAS_DEMO:
+            mensaje = (
+                "La contraseña del administrador no puede ser una contraseña de "
+                "demostración. Configura una contraseña segura en ADMIN_PASSWORD."
+            )
+            if self.DEBUG:
+                logger.warning(mensaje)
+            else:
+                raise ValueError(mensaje)
+        return self
 
 
 settings = Settings()

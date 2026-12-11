@@ -269,9 +269,9 @@ El conjunto completo incluye:
 
 | Usuario | Contraseña | Rol |
 |---------|------------|-----|
-| `admin` | `admin1234` | admin |
+| `admin` | La definida en `ADMIN_PASSWORD` en `.env` | admin |
 
-> El sistema solo crea al administrador. Las cuentas de cuadro se crean desde la aplicación (`POST /cuadros/{id}/cuenta`).
+> El sistema solo crea al administrador. Las cuentas de cuadro se crean desde la aplicación (`POST /cuadros/{id}/cuenta`). En producción (`DEBUG=false`) no se permiten contraseñas de demostración para el administrador; en desarrollo (`DEBUG=true`) se permiten solo con advertencia.
 
 ---
 

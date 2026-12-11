@@ -26,7 +26,7 @@ for ruta in (str(BACKEND), str(TESTS)):
 
 os.environ.setdefault("SECRET_KEY", "clave-de-pruebas-suficientemente-larga-1234")
 os.environ.setdefault("ADMIN_USERNAME", "admin")
-os.environ.setdefault("ADMIN_PASSWORD", "admin12345")
+os.environ.setdefault("ADMIN_PASSWORD", "ClaveAdminPruebas123")
 os.environ.setdefault("DATABASE_URL", "postgresql://usuario:clave@localhost:5432/pruebas")
 
 import pytest  # noqa: E402

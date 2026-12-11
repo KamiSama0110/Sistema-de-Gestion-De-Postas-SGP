@@ -48,4 +48,10 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    """Migración irreversible por seguridad.
+
+    Los valores eliminados de la auditoría (`hashed_password`, `token_hash`) no
+    se restauran en el downgrade porque contenían datos sensibles ya depurados.
+    Recuperarlos reintroduciría información que esta migración eliminó a propósito.
+    """
     pass

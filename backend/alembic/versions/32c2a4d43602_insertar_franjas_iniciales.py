@@ -30,4 +30,10 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    pass
+    """Revierte solo las franjas iniciales insertadas por esta migración."""
+    op.execute(
+        """
+        DELETE FROM franja_cuadro
+        WHERE nombre IN ('diurna', 'nocturna')
+        """
+    )

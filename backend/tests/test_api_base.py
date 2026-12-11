@@ -6,7 +6,32 @@ from app.models.cargo import Cargo
 def test_health(cliente):
     respuesta = cliente.get("/health")
     assert respuesta.status_code == 200
-    assert respuesta.json() == {"status": "ok"}
+    assert respuesta.json() == {"status": "ok", "database": "ok"}
+
+
+def test_health_devuelve_503_si_falla_la_bd(cliente):
+    from app.core.database import get_db
+    from app.main import app
+
+    class SesionConFallo:
+        async def execute(self, *_args, **_kwargs):
+            raise RuntimeError("bd no disponible")
+
+    async def _sesion_fallida():
+        yield SesionConFallo()
+
+    original = app.dependency_overrides.get(get_db)
+    app.dependency_overrides[get_db] = _sesion_fallida
+    try:
+        respuesta = cliente.get("/health")
+    finally:
+        if original is None:
+            app.dependency_overrides.pop(get_db, None)
+        else:
+            app.dependency_overrides[get_db] = original
+
+    assert respuesta.status_code == 503
+    assert respuesta.json() == {"status": "degraded", "database": "error"}
 
 
 def test_raiz(cliente):

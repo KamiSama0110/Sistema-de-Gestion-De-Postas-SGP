@@ -56,3 +56,11 @@ def test_cargo_creado_directo_en_bd(cliente_admin, bd):
     respuesta = cliente_admin.get("/api/v1/cargos")
     assert respuesta.status_code == 200
     assert respuesta.json()["total"] == 1
+
+
+def test_cabeceras_seguridad_presentes(cliente):
+    respuesta = cliente.get("/health")
+    assert respuesta.headers["X-Content-Type-Options"] == "nosniff"
+    assert respuesta.headers["X-Frame-Options"] == "DENY"
+    assert respuesta.headers["Referrer-Policy"] == "strict-origin-when-cross-origin"
+    assert respuesta.headers["Permissions-Policy"] == "camera=(), microphone=(), geolocation=()"

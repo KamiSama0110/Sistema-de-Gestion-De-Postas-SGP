@@ -20,8 +20,16 @@ import app.services.auditoria_service
 logger = logging.getLogger(__name__)
 
 
+def avisos_de_arranque(configuracion=settings) -> None:
+    if configuracion.SEED_DB and not configuracion.DEBUG:
+        logger.warning(
+            "SEED_DB está activado con DEBUG=false. El seed recrea datos y es solo para demostración."
+        )
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    avisos_de_arranque(settings)
     if settings.SEED_DB:
         try:
             logger.info("SEED_DB=true — ejecutando seed de base de datos")

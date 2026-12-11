@@ -10,7 +10,7 @@ Aplicación web para planificar, controlar y reportar las guardias de seguridad 
 ![Estado](https://img.shields.io/badge/estado-en%20desarrollo-E65100?style=flat-square)
 ![Idioma](https://img.shields.io/badge/idioma-espa%C3%B1ol-2E7D32?style=flat-square)
 
-![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat-square&logo=python&logoColor=white)
+![Python](https://img.shields.io/badge/Python-3.13%2B-3776AB?style=flat-square&logo=python&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-0.136-009688?style=flat-square&logo=fastapi&logoColor=white)
 ![SQLAlchemy](https://img.shields.io/badge/SQLAlchemy-2.0%20async-D71F00?style=flat-square&logo=sqlalchemy&logoColor=white)
 ![Pydantic](https://img.shields.io/badge/Pydantic-2.13-E92063?style=flat-square&logo=pydantic&logoColor=white)
@@ -150,7 +150,7 @@ Todos los reportes se exportan a **PDF** y **Excel (.xlsx)** directamente desde 
 
 | Herramienta | Versión |
 |-------------|---------|
-| Python | 3.10 o superior |
+| Python | 3.13 o superior (versión usada en CI) |
 | PostgreSQL | 13 o superior |
 | Node.js | `^20.19.0` o `>=22.12.0` |
 | npm | Incluido con Node.js |

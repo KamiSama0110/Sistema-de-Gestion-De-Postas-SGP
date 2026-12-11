@@ -52,7 +52,14 @@ jobs:
           python -m pip install -r requirements-dev.txt
 
       - name: Ejecutar pruebas del backend
-        run: python -m pytest
+        run: python -m pytest --cov-report=xml
+
+      - name: Subir reporte de cobertura
+        uses: actions/upload-artifact@v7
+        with:
+          name: coverage-backend
+          path: backend/coverage.xml
+          if-no-files-found: error
 
   frontend:
     name: Frontend (Node.js 20.19)

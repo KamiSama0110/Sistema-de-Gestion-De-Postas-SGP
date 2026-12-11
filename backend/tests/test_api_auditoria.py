@@ -170,3 +170,85 @@ def test_auditoria_guarda_motivo_de_cambio_de_estado(cliente_admin, cabeceras):
         "/api/v1/auditoria", params={"accion": "estado"}, headers=cabeceras
     ).json()
     assert estados["total"] >= 1
+
+
+def test_pendientes_aislados_entre_sesiones(motor):
+    import asyncio
+
+    from sqlalchemy import select
+    from sqlalchemy.ext.asyncio import AsyncSession
+
+    from app.models.auditoria import AuditLog
+    from app.models.cargo import Cargo
+
+    async def _run():
+        sesion_a = AsyncSession(motor, expire_on_commit=False)
+        sesion_b = AsyncSession(motor, expire_on_commit=False)
+        try:
+            cargo_a = Cargo(nombre="Cargo A aislado", ambito="ambos", activo=True)
+            sesion_a.add(cargo_a)
+
+            cargo_b = Cargo(nombre="Cargo B aislado", ambito="ambos", activo=True)
+            sesion_b.add(cargo_b)
+            await sesion_b.commit()
+            await sesion_b.refresh(cargo_b)
+
+            await sesion_a.commit()
+            await sesion_a.refresh(cargo_a)
+
+            sesion_lectura = AsyncSession(motor, expire_on_commit=False)
+            try:
+                result = await sesion_lectura.execute(
+                    select(AuditLog)
+                    .where(AuditLog.entidad == "Cargo", AuditLog.accion == "crear")
+                    .order_by(AuditLog.id)
+                )
+                registros = result.scalars().all()
+            finally:
+                await sesion_lectura.close()
+            return cargo_a.id, cargo_b.id, registros
+        finally:
+            await sesion_a.close()
+            await sesion_b.close()
+
+    cargo_a_id, cargo_b_id, registros = asyncio.run(_run())
+    assert len(registros) == 2
+    ids = {registro.entidad_id for registro in registros}
+    assert ids == {cargo_a_id, cargo_b_id}
+    por_id = {registro.entidad_id: registro for registro in registros}
+    assert por_id[cargo_a_id].datos_nuevos is not None
+    assert por_id[cargo_b_id].datos_nuevos is not None
+
+
+def test_rollback_limpia_pendientes(motor):
+    import asyncio
+
+    from sqlalchemy import func, select
+    from sqlalchemy.ext.asyncio import AsyncSession
+
+    from app.models.auditoria import AuditLog
+    from app.models.cargo import Cargo
+
+    async def _run():
+        async with AsyncSession(motor, expire_on_commit=False) as sesion:
+            sesion.add(Cargo(nombre=None, ambito="ambos", activo=True))
+            try:
+                await sesion.commit()
+            except Exception:
+                await sesion.rollback()
+            else:
+                raise AssertionError("Se esperaba un fallo por restricción de nombre")
+
+            sesion.add(Cargo(nombre="Cargo valido tras rollback", ambito="ambos", activo=True))
+            await sesion.commit()
+
+        async with AsyncSession(motor, expire_on_commit=False) as sesion:
+            result = await sesion.execute(
+                select(func.count())
+                .select_from(AuditLog)
+                .where(AuditLog.entidad == "Cargo", AuditLog.accion == "crear")
+            )
+            return result.scalar_one()
+
+    total = asyncio.run(_run())
+    assert total == 1

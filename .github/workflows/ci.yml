@@ -84,6 +84,9 @@ jobs:
       - name: Generar build de producción
         run: npm run build
 
+      - name: Verificar que Vue DevTools no quede en el build
+        run: test -z "$(grep -ril 'vue-devtools\|__VUE_DEVTOOLS' dist/ || true)"
+
   migraciones:
     name: Migraciones (Alembic + PostgreSQL)
     runs-on: ubuntu-latest

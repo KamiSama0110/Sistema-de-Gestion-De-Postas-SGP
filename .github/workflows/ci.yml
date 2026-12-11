@@ -81,6 +81,9 @@ jobs:
       - name: Comprobar que el lint no modifica archivos
         run: git diff --exit-code
 
+      - name: Ejecutar pruebas del frontend
+        run: npm run test
+
       - name: Generar build de producción
         run: npm run build
 

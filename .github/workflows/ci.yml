@@ -156,6 +156,10 @@ jobs:
     name: Docker (build y smoke test)
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    env:
+      ADMIN_USERNAME: admin
+      ADMIN_PASSWORD: ClaveSeguraCI123
+      SECRET_KEY: clave-ci-suficientemente-larga-para-pruebas-1234
     steps:
       - name: Descargar el repositorio
         uses: actions/checkout@v7
@@ -177,6 +181,15 @@ jobs:
 
       - name: Comprobar health del backend
         run: curl -fsS http://localhost:8000/health | grep '"database":"ok"'
+
+      - name: Crear el administrador inicial
+        run: docker compose exec -T backend python crear_admin.py
+
+      - name: Comprobar login del administrador
+        run: |
+          curl -fsS -X POST http://localhost:8000/api/v1/auth/login \
+            -H 'Content-Type: application/json' \
+            -d '{"username":"admin","password":"ClaveSeguraCI123"}' | grep '"access_token"'
 
       - name: Comprobar frontend raíz
         run: curl -fsS http://localhost:5173/ > /dev/null

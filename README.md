@@ -243,6 +243,16 @@ npm run dev
 
 La aplicación queda disponible en `http://localhost:5173` y consume la API indicada en `VITE_API_URL` (por defecto `http://localhost:8000/api/v1`).
 
+### 5. Despliegue con Docker
+
+```bash
+# Define ADMIN_PASSWORD y SECRET_KEY en tu entorno (o en un .env no versionado).
+docker compose up -d --build
+docker compose exec backend python crear_admin.py
+```
+
+El contenedor aplica las migraciones al arrancar, pero **no crea el administrador**: ejecuta el bootstrap explícito anterior antes de iniciar sesión. Si el admin ya existía y quieres sincronizar la contraseña con `ADMIN_PASSWORD`, usa `docker compose exec backend python crear_admin.py --reset-password`.
+
 ---
 
 ## Variables de entorno

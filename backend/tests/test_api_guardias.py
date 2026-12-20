@@ -1,5 +1,6 @@
 """Pruebas del ciclo de vida de las guardias de ASP."""
 
+import warnings
 from datetime import date, datetime, timedelta
 
 from fabricas import (
@@ -135,6 +136,38 @@ def test_solapamiento_de_horarios_del_mismo_asp(cliente_admin):
 
     assert _crear_guardia(cliente_admin, asp, diurno).status_code == 201
     respuesta = _crear_guardia(cliente_admin, asp, tarde)
+    assert respuesta.status_code == 409
+    assert "se solapa" in respuesta.json()["detail"]
+
+
+def test_crear_guardia_no_genera_producto_cartesiano(cliente_admin):
+    asp, _, turno_posta = _preparar(cliente_admin)
+
+    with warnings.catch_warnings(record=True) as avisos:
+        warnings.simplefilter("always")
+        assert _crear_guardia(cliente_admin, asp, turno_posta).status_code == 201
+
+    assert not any("cartesian product" in str(aviso.message) for aviso in avisos)
+
+
+def test_solape_con_guardia_del_dia_siguiente(cliente_admin):
+    asp, _, _ = _preparar(
+        cliente_admin,
+        turnos=[
+            turno("Noche", "22:00:00", "06:00:00"),
+            turno("Mañana", "00:30:00", "08:30:00"),
+        ],
+    )
+    posta = cliente_admin.get("/api/v1/postas").json()["items"][0]
+    detalle = cliente_admin.get(f"/api/v1/postas/{posta['id']}").json()
+    noche = next(t for t in detalle["turnos"] if t["nombre"] == "Noche")
+    manana = next(t for t in detalle["turnos"] if t["nombre"] == "Mañana")
+
+    assert (
+        _crear_guardia(cliente_admin, asp, manana, fecha=fecha_futura(6)).status_code
+        == 201
+    )
+    respuesta = _crear_guardia(cliente_admin, asp, noche, fecha=fecha_futura(5))
     assert respuesta.status_code == 409
     assert "se solapa" in respuesta.json()["detail"]
 

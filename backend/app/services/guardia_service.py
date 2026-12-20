@@ -1,7 +1,7 @@
 from datetime import date, datetime, timedelta
 
 from fastapi import HTTPException, status
-from sqlalchemy import and_, func, select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -76,54 +76,35 @@ async def validar_conflictos_guardia(
         )
 
     inicio_nuevo, fin_nuevo = construir_intervalo_turno(fecha, turno)
-    query = (
-        select(Guardia)
-        .options(selectinload(Guardia.turno_posta))
-        .where(
-            and_(
+
+    # Un turno que cruza medianoche puede solaparse con guardias del día anterior
+    # o del siguiente, así que se comparan los tres días con intervalos reales.
+    for dia in (fecha - timedelta(days=1), fecha, fecha + timedelta(days=1)):
+        query = (
+            select(Guardia)
+            .options(selectinload(Guardia.turno_posta))
+            .where(
                 Guardia.asp_id == asp_id,
-                Guardia.fecha == fecha,
+                Guardia.fecha == dia,
                 Guardia.estado != EstadoGuardiaEnum.cancelada,
-                Guardia.turno_posta_id != turno.id,
             )
         )
-    )
-    if excluir_id is not None:
-        query = query.where(Guardia.id != excluir_id)
+        if dia == fecha:
+            query = query.where(Guardia.turno_posta_id != turno.id)
+        if excluir_id is not None:
+            query = query.where(Guardia.id != excluir_id)
 
-    result = await db.execute(query)
-    guardias_existentes = list(result.scalars().all())
-
-    dia_anterior = fecha - timedelta(days=1)
-    query_anterior = (
-        select(Guardia)
-        .options(selectinload(Guardia.turno_posta))
-        .where(
-            and_(
-                Guardia.asp_id == asp_id,
-                Guardia.fecha == dia_anterior,
-                Guardia.estado != EstadoGuardiaEnum.cancelada,
-                TurnoPosta.cruza_medianoche == True,
+        for guardia_existente in (await db.execute(query)).scalars().all():
+            if not guardia_existente.turno_posta:
+                continue
+            inicio_existente, fin_existente = construir_intervalo_turno(
+                guardia_existente.fecha, guardia_existente.turno_posta
             )
-        )
-    )
-    if excluir_id is not None:
-        query_anterior = query_anterior.where(Guardia.id != excluir_id)
-    result_anterior = await db.execute(query_anterior)
-    guardias_existentes.extend(result_anterior.scalars().all())
-
-    for guardia_existente in guardias_existentes:
-        turno_existente = guardia_existente.turno_posta
-        if not turno_existente:
-            continue
-        inicio_existente, fin_existente = construir_intervalo_turno(
-            guardia_existente.fecha, turno_existente
-        )
-        if inicio_nuevo < fin_existente and inicio_existente < fin_nuevo:
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail="El ASP ya tiene una guardia asignada que se solapa en ese horario",
-            )
+            if inicio_nuevo < fin_existente and inicio_existente < fin_nuevo:
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="El ASP ya tiene una guardia asignada que se solapa en ese horario",
+                )
 
 
 async def get_guardia_by_id(db: AsyncSession, guardia_id: int) -> Guardia:

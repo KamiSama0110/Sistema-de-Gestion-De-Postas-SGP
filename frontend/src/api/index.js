@@ -28,9 +28,7 @@ api.interceptors.request.use((config) => {
 
 let refreshPromise = null
 
-// Renueva la sesión usando el refresh token y actualiza ambos tokens.
-// Exportada para ser reutilizada por el store (restauración en F5).
-export async function renovarSesion() {
+async function renovarSesionReal() {
   const refresh = getRefreshToken()
   if (!refresh) throw new Error('La sesión expiró. Inicie sesión de nuevo')
   const { data } = await api.post('/auth/refresh', { refresh_token: refresh })
@@ -42,11 +40,11 @@ export async function renovarSesion() {
   return data.access_token
 }
 
-// Single-flight: si varios requests fallan con 401 a la vez, todos se cuelgan
-// del mismo refresh en curso en vez de disparar N rotaciones paralelas.
-function refrescoEnCurso() {
+// Single-flight: la restauración de sesión y el interceptor comparten la misma
+// rotación, porque un refresh emitido en paralelo invalidaría al otro.
+export function renovarSesion() {
   if (!refreshPromise) {
-    refreshPromise = renovarSesion().finally(() => {
+    refreshPromise = renovarSesionReal().finally(() => {
       refreshPromise = null
     })
   }
@@ -69,7 +67,7 @@ api.interceptors.response.use(
     ) {
       original._retry = true
       try {
-        await refrescoEnCurso()
+        await renovarSesion()
         original.headers.Authorization = `Bearer ${getAccessToken()}`
         return api(original)
       } catch (refreshError) {

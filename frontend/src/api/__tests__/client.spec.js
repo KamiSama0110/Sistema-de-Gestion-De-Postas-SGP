@@ -46,7 +46,7 @@ async function cargarCliente() {
   })
   api.defaults.adapter = adapter
 
-  return { api, token, adapter, originalLocation }
+  return { api, token, adapter, originalLocation, renovarSesion: mod.renovarSesion }
 }
 
 describe('interceptor de autenticación', () => {
@@ -120,6 +120,23 @@ describe('interceptor de autenticación', () => {
     expect(urls.filter((u) => String(u).includes('/auth/refresh'))).toHaveLength(1)
     expect(urls.filter((u) => String(u).startsWith('/recurso-'))).toHaveLength(3)
     expect(respuestas.map((r) => r.data.url).sort()).toEqual(['/recurso-1', '/recurso-2', '/recurso-3'])
+  })
+
+  it('la restauración de sesión comparte el single-flight del interceptor', async () => {
+    const { api, token, adapter, renovarSesion } = await cargarCliente()
+    token.setRefreshToken('refresh-viejo')
+
+    await Promise.all([
+      renovarSesion(),
+      api.interceptors.response.handlers[0].rejected({
+        config: { url: '/asp', headers: {}, method: 'get' },
+        response: { status: 401 },
+      }),
+    ])
+
+    const urls = adapter.mock.calls.map(([config]) => config.url)
+    expect(urls.filter((u) => String(u).includes('/auth/refresh'))).toHaveLength(1)
+    expect(token.getAccessToken()).toBe('access-nuevo')
   })
 
   it('si el refresh falla cierra la sesión y no hay bucle infinito', async () => {

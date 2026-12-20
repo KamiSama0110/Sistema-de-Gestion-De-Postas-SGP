@@ -280,7 +280,7 @@ function textoFaltante(fecha) {
 }
 
 function puedeRegistrar(g) {
-  return puedeRegistrarIncidencia(g, auth.esAdmin.value)
+  return puedeRegistrarIncidencia(g, auth.esAdmin)
 }
 
 function fueraDeFecha(g) {

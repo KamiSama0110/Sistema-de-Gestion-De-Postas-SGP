@@ -92,7 +92,7 @@ válidos de verdad (fecha de nacimiento y paridad del séptimo dígito):
   `app/core/database.py` crea el motor con `pool_size`, que SQLite no acepta.
   Ese motor nunca se conecta en las pruebas.
 - **Arranque anulado.** El `lifespan` de la app crearía el administrador inicial
-  contra PostgreSQL; en las pruebas se sustituye `crear_admin_inicial` por una
+  contra PostgreSQL; la app no crea usuarios automáticamente en el arranque,
   función vacía y el limitador de peticiones se desactiva.
 - **Auditoría real.** Los registros de auditoría los escribe un listener de
   SQLAlchemy, así que `test_api_auditoria.py` verifica de paso que ese mecanismo

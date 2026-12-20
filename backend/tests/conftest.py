@@ -126,9 +126,9 @@ def bd(motor):
 def cliente(motor, monkeypatch):
     """Cliente HTTP de la API con la base de datos SQLite de la prueba.
 
-    Se anula el arranque (`crear_admin_inicial`) porque usaría el motor de
-    PostgreSQL configurado por `DATABASE_URL`, y se desactiva el limitador de
-    peticiones para que las pruebas no choquen con el máximo por minuto.
+    Se redirige la dependencia de BD al motor SQLite temporal y se desactiva
+    el limitador de peticiones para que las pruebas no choquen con el máximo
+    por minuto.
     """
     from fastapi.testclient import TestClient
 
@@ -138,17 +138,15 @@ def cliente(motor, monkeypatch):
         async with AsyncSession(motor, expire_on_commit=False) as sesion:
             yield sesion
 
-    async def _sin_admin(db):  # el admin se crea en cada prueba que lo necesita
-        return None
-
+    # La aplicación usa asyncpg (PostgreSQL). Para las pruebas la redirigimos
+    # a SQLite.
     app.dependency_overrides[get_db] = _sesion_prueba
-    monkeypatch.setattr("app.main.crear_admin_inicial", _sin_admin)
+    # Desactiva el rate limiting para que las pruebas no choquen con el límite.
     monkeypatch.setattr(limiter, "enabled", False)
-
-    with TestClient(app) as cliente_http:
-        yield cliente_http
-
+    with TestClient(app) as test_client:
+        yield test_client
     app.dependency_overrides.clear()
+    limiter.reset()
 
 
 @pytest.fixture(scope="session")

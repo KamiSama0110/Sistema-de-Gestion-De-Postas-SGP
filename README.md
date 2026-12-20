@@ -202,10 +202,11 @@ cp .env.example .env
 # y ADMIN_PASSWORD (mínimo 8 caracteres)
 ```
 
-Aplica las migraciones y levanta el servidor de desarrollo:
+Aplica las migraciones, crea el administrador y levanta el servidor de desarrollo:
 
 ```bash
 alembic upgrade head
+python crear_admin.py
 fastapi dev app/main.py
 ```
 
@@ -216,7 +217,19 @@ fastapi dev app/main.py
 | Documentación (ReDoc) | `http://localhost:8000/redoc` |
 | Estado del servicio | `http://localhost:8000/health` |
 
-El usuario administrador se crea automáticamente en el primer arranque a partir de `ADMIN_USERNAME` y `ADMIN_PASSWORD`.
+El administrador inicial **no se crea automáticamente** al arrancar. Después de aplicar migraciones, créalo de forma explícita:
+
+```bash
+python crear_admin.py
+```
+
+Si ya existe y necesitas sincronizar la contraseña con `ADMIN_PASSWORD` del `.env`:
+
+```bash
+python crear_admin.py --reset-password
+```
+
+Para un entorno de demostración puedes usar `SEED_DB=true` (el seed crea datos y usuarios de prueba).
 
 ### 4. Frontend
 
@@ -279,7 +292,7 @@ El conjunto completo incluye:
 
 | Usuario | Contraseña | Rol |
 |---------|------------|-----|
-| `admin` | La definida en `ADMIN_PASSWORD` en `.env` | admin |
+| `admin` | La definida en `ADMIN_PASSWORD` en `.env` (crear con `python crear_admin.py`) | admin |
 
 > El sistema solo crea al administrador. Las cuentas de cuadro se crean desde la aplicación (`POST /cuadros/{id}/cuenta`). En producción (`DEBUG=false`) no se permiten contraseñas de demostración para el administrador; en desarrollo (`DEBUG=true`) se permiten solo con advertencia.
 
@@ -493,7 +506,7 @@ Capturas reales del sistema (con datos de prueba). Archivos en `docs/capturas/`.
 ### Limitaciones conocidas
 
 - La lista de sesiones cerradas y el contador de intentos de inicio de sesión se guardan en memoria y se pierden al reiniciar el servidor. Las sesiones de renovación sí se guardan en la base de datos.
-- Cambiar `ADMIN_PASSWORD` después del primer arranque no actualiza la contraseña guardada: el administrador inicial solo se crea si no existe.
+- `ADMIN_USERNAME/ADMIN_PASSWORD` no se aplican automáticamente al arrancar: se usan con `python crear_admin.py` (o `--reset-password`) y por el seed de demostración.
 - Una guardia de cuadro cancelada sigue ocupando su franja y no se puede reasignar.
 - La columna de texto `cuadro.cargo` se mantiene temporalmente junto a `cuadro.cargo_id` por compatibilidad y se eliminará en una versión posterior.
 

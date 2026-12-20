@@ -6,7 +6,6 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from app.core.config import settings
 from app.core.security import get_password_hash, verify_password
 from app.models.usuario import Usuario
 
@@ -62,18 +61,3 @@ async def cambiar_password(
         )
     usuario.hashed_password = get_password_hash(password_nueva)
     await db.commit()
-
-
-async def crear_admin_inicial(db: AsyncSession) -> None:
-    try:
-        usuario = await get_usuario_by_username(db, settings.ADMIN_USERNAME)
-        if not usuario:
-            admin = Usuario(
-                username=settings.ADMIN_USERNAME,
-                hashed_password=get_password_hash(settings.ADMIN_PASSWORD),
-                activo=True,
-            )
-            db.add(admin)
-            await db.commit()
-    except Exception as e:
-        logger.error("Error creando admin inicial: %s", e)

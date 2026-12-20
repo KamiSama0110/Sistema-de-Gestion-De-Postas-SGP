@@ -153,12 +153,41 @@ jobs:
         run: alembic check
 
   docker:
-    name: Docker (build de imágenes)
+    name: Docker (build y smoke test)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - name: Descargar el repositorio
         uses: actions/checkout@v7
 
-      - name: Construir imagen del backend
-        run: docker build -t sgp-backend ./backend
+      - name: Construir y levantar servicios
+        run: docker compose up -d --build
+
+      - name: Esperar a que el backend responda
+        run: |
+          for i in $(seq 1 30); do
+            if curl -fsS http://localhost:8000/health > /tmp/health.json; then
+              cat /tmp/health.json
+              exit 0
+            fi
+            sleep 2
+          done
+          docker compose logs
+          exit 1
+
+      - name: Comprobar health del backend
+        run: curl -fsS http://localhost:8000/health | grep '"database":"ok"'
+
+      - name: Comprobar frontend raíz
+        run: curl -fsS http://localhost:5173/ > /dev/null
+
+      - name: Comprobar ruta SPA del frontend
+        run: curl -fsS http://localhost:5173/login > /dev/null
+
+      - name: Mostrar logs en caso de fallo
+        if: failure()
+        run: docker compose logs
+
+      - name: Detener servicios
+        if: always()
+        run: docker compose down -v

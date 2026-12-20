@@ -1,0 +1,16 @@
+.git
+.gitignore
+node_modules
+dist
+dist-ssr
+coverage
+.env
+.env.*
+*.local
+.eslintcache
+.vscode
+__screenshots__
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*

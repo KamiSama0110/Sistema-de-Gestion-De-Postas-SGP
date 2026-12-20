@@ -151,3 +151,14 @@ jobs:
 
       - name: Comprobar que no faltan migraciones
         run: alembic check
+
+  docker:
+    name: Docker (build de imágenes)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Descargar el repositorio
+        uses: actions/checkout@v7
+
+      - name: Construir imagen del backend
+        run: docker build -t sgp-backend ./backend

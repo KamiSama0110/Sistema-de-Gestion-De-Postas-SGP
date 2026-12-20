@@ -1,7 +1,10 @@
 """Pruebas de rate limit y rotación de refresh tokens."""
 
+from types import SimpleNamespace
+
 from conftest import CLAVE_ADMIN
-from app.core.limiter import limiter
+from app.core.config import settings
+from app.core.limiter import limiter, obtener_clave_limite
 
 
 def _login(cliente, username="admin", password=CLAVE_ADMIN):
@@ -17,6 +20,19 @@ def _activar_limite(monkeypatch):
 
 def _desactivar_limite():
     limiter.reset()
+
+
+def test_clave_de_limite_es_configurable(monkeypatch):
+    peticion = SimpleNamespace(
+        headers={"x-forwarded-for": "203.0.113.7"},
+        client=SimpleNamespace(host="127.0.0.1"),
+    )
+
+    monkeypatch.setattr(settings, "RATE_LIMIT_KEY_FUNC", "remote_address")
+    assert obtener_clave_limite(peticion) == "127.0.0.1"
+
+    monkeypatch.setattr(settings, "RATE_LIMIT_KEY_FUNC", "x_forwarded_for")
+    assert obtener_clave_limite(peticion) == "203.0.113.7"
 
 
 def test_login_bloquea_al_superar_el_limite(cliente, admin, monkeypatch):

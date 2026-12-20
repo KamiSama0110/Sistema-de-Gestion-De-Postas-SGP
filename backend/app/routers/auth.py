@@ -110,7 +110,14 @@ async def logout(
         )
         await revocar_access_token(db, jti, expires_at)
     if datos and datos.refresh_token:
-        await revocar_refresh_token(db, datos.refresh_token)
+        estado = await revocar_refresh_token(
+            db, datos.refresh_token, usuario_id=usuario.id
+        )
+        if estado == "forbidden":
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="No puede cerrar una sesión que no le pertenece",
+            )
     await limpiar_access_tokens_expirados(db)
     await registrar_evento_auth(db, "logout")
     await db.commit()

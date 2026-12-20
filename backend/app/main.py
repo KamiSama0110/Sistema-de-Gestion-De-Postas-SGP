@@ -64,7 +64,18 @@ app.add_exception_handler(RateLimitExceeded, manejar_limite_solicitudes)
 app.add_exception_handler(RequestValidationError, manejar_error_validacion)
 app.add_exception_handler(StarletteHTTPException, manejar_error_http)
 
-MAX_BODY_BYTES = 2 * 1024 * 1024
+MAX_BODY_BYTES = 2 * 1024 * 1024  # 2 MB
+
+
+class _CuerpoDemasiadoGrande(Exception):
+    pass
+
+
+def _respuesta_cuerpo_grande():
+    return JSONResponse(
+        status_code=413,
+        content={"detail": "El cuerpo de la solicitud supera el tamaño máximo permitido"},
+    )
 
 
 @app.middleware("http")
@@ -74,14 +85,46 @@ async def limitar_tamano_cuerpo(request, call_next):
         if content_length is not None:
             try:
                 if int(content_length) > MAX_BODY_BYTES:
-                    return JSONResponse(
-                        status_code=413,
-                        content={
-                            "detail": "El cuerpo de la solicitud supera el tamaño máximo permitido"
-                        },
-                    )
+                    return _respuesta_cuerpo_grande()
             except ValueError:
                 pass
+
+        # Cubre chunked/transfer-encoding: cuenta bytes reales del stream.
+        recibido = 0
+        oversized = False
+        body_done = False
+        original_receive = request.receive
+
+        async def receive():
+            nonlocal recibido, oversized, body_done
+            message = await original_receive()
+            if message.get("type") == "http.request":
+                body = message.get("body", b"")
+                recibido += len(body)
+                if recibido > MAX_BODY_BYTES:
+                    oversized = True
+                    body_done = not message.get("more_body", False)
+                    # Corta el body para que el downstream no procese datos enormes.
+                    return {"type": "http.request", "body": b"", "more_body": False}
+                if not message.get("more_body", False):
+                    body_done = True
+            return message
+
+        request._receive = receive  # Starlette lee el body por este canal
+        response = await call_next(request)
+        if oversized:
+            if not body_done:
+                try:
+                    while True:
+                        msg = await original_receive()
+                        if msg.get("type") != "http.request" or not msg.get(
+                            "more_body", False
+                        ):
+                            break
+                except Exception:
+                    pass
+            return _respuesta_cuerpo_grande()
+        return response
     return await call_next(request)
 
 

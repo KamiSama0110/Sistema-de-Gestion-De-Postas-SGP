@@ -80,18 +80,29 @@ async def rotar_refresh_token(db: AsyncSession, refresh_raw: str) -> tuple[str, 
     return nuevo_raw, token.usuario_id
 
 
-async def revocar_refresh_token(db: AsyncSession, refresh_raw: str | None) -> None:
+async def revocar_refresh_token(
+    db: AsyncSession, refresh_raw: str | None, usuario_id: int | None = None
+) -> str:
+    """Revoca un refresh token.
+
+    Devuelve 'ok' si se revocó o ya no existía, y 'forbidden' si pertenece a otro usuario.
+    """
     if not refresh_raw:
-        return
+        return "ok"
     result = await db.execute(
         select(RefreshToken).where(
             RefreshToken.token_hash == hash_refresh_token(refresh_raw)
         )
     )
     token = result.scalar_one_or_none()
-    if token and token.revocado_en is None:
+    if token is None:
+        return "ok"
+    if usuario_id is not None and token.usuario_id != usuario_id:
+        return "forbidden"
+    if token.revocado_en is None:
         token.revocado_en = _ahora_utc()
         await db.commit()
+    return "ok"
 
 
 async def invalidar_sesiones_usuario(db: AsyncSession, usuario: Usuario) -> None:

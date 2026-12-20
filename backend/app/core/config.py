@@ -59,6 +59,9 @@ class Settings(BaseSettings):
     # CORS (lista separada por comas)
     CORS_ORIGINS: str = "http://localhost:5173"
 
+    # Rate limiting: "remote_address" o "x_forwarded_for" (detrás de proxy confiable)
+    RATE_LIMIT_KEY_FUNC: str = "remote_address"
+
     # Seed (para despliegues demo en Render)
     SEED_DB: bool = False
 

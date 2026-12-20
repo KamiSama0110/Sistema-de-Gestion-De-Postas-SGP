@@ -214,6 +214,44 @@ def test_logout_revoca_el_access_token(cliente, admin):
     assert intento.status_code == 401
 
 
+def test_logout_no_revoca_refresh_de_otro_usuario(cliente_admin, bd, hash_admin):
+    cargo = crear_cargo(cliente_admin)
+    cuadro = crear_cuadro(cliente_admin, cargo_id=cargo["id"])
+    bd.agregar(
+        Usuario(
+            username="cuadro.ajeno",
+            hashed_password=hash_admin,
+            rol="cuadro",
+            cuadro_id=cuadro["id"],
+            activo=True,
+        )
+    )
+    ajeno = _login(cliente_admin, username="cuadro.ajeno").json()
+
+    salida = cliente_admin.post(
+        "/api/v1/auth/logout", json={"refresh_token": ajeno["refresh_token"]}
+    )
+    assert salida.status_code == 403
+
+    seguible = cliente_admin.post(
+        "/api/v1/auth/refresh", json={"refresh_token": ajeno["refresh_token"]}
+    )
+    assert seguible.status_code == 200
+
+
+def test_cuerpo_chunked_demasiado_grande_es_rechazado(cliente_admin):
+    def generador():
+        for _ in range(3):
+            yield b"x" * (1024 * 1024)
+
+    respuesta = cliente_admin.post(
+        "/api/v1/cargos",
+        content=generador(),
+        headers={"Content-Type": "application/json"},
+    )
+    assert respuesta.status_code == 413
+
+
 def test_cambiar_contrasena_con_actual_incorrecta(cliente, admin):
     tokens = _login(cliente).json()
     respuesta = cliente.patch(

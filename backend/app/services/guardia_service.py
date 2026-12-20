@@ -60,6 +60,11 @@ async def validar_conflictos_guardia(
     fecha: date,
     excluir_id: int | None = None,
 ) -> None:
+    # Serializa la validación por ASP en motores que soportan row lock.
+    bind = db.get_bind()
+    if bind is None or bind.dialect.name != "sqlite":
+        await db.execute(select(ASP.id).where(ASP.id == asp_id).with_for_update())
+
     exacta_query = select(Guardia.id).where(
         Guardia.asp_id == asp_id,
         Guardia.turno_posta_id == turno.id,
@@ -265,14 +270,15 @@ async def confirmar_llegada(
 
     hora_inicio_turno = guardia.turno_posta.hora_inicio
     fecha_inicio_dt = datetime.combine(guardia.fecha, hora_inicio_turno)
-    diferencia = abs((datos.hora_llegada - fecha_inicio_dt).total_seconds() / 3600)
+    hora_llegada = strip_timezone(datos.hora_llegada)
+    diferencia = abs((hora_llegada - fecha_inicio_dt).total_seconds() / 3600)
     if diferencia > 24:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="La hora de llegada no puede diferir más de 24 horas del inicio de la guardia",
         )
 
-    guardia.hora_inicio_real = strip_timezone(datos.hora_llegada)
+    guardia.hora_inicio_real = hora_llegada
     guardia.estado = EstadoGuardiaEnum.activa
     await db.commit()
     return await get_guardia_by_id(db, guardia_id)

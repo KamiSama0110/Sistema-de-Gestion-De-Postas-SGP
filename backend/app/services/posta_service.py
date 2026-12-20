@@ -1,5 +1,6 @@
 from fastapi import HTTPException, status
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -102,7 +103,14 @@ async def crear_posta(db: AsyncSession, datos: PostaCreate) -> Posta:
         )
         db.add(turno)
 
-    await db.commit()
+    try:
+        await db.commit()
+    except IntegrityError:
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Ya existe una posta con el nombre '{datos.nombre}'",
+        )
 
     return await get_posta_by_id(db, posta.id)
 
@@ -123,7 +131,15 @@ async def actualizar_posta(
             )
     for campo, valor in update_data.items():
         setattr(posta, campo, valor)
-    await db.commit()
+    try:
+        await db.commit()
+    except IntegrityError:
+        await db.rollback()
+        nombre = update_data.get("nombre", posta.nombre)
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Ya existe una posta con el nombre '{nombre}'",
+        )
     await db.refresh(posta)
     return posta
 

@@ -1,5 +1,6 @@
 from fastapi import HTTPException, status
 from sqlalchemy import func, or_, select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.asp import ASP
@@ -70,7 +71,14 @@ async def crear_cargo(db: AsyncSession, datos: CargoCreate) -> Cargo:
         )
     cargo = Cargo(**datos.model_dump())
     db.add(cargo)
-    await db.commit()
+    try:
+        await db.commit()
+    except IntegrityError:
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Ya existe un cargo con el nombre '{datos.nombre}'",
+        )
     await db.refresh(cargo)
     return cargo
 
@@ -106,7 +114,15 @@ async def actualizar_cargo(
 
     for campo, valor in update_data.items():
         setattr(cargo, campo, valor)
-    await db.commit()
+    try:
+        await db.commit()
+    except IntegrityError:
+        await db.rollback()
+        nombre = update_data.get("nombre", cargo.nombre)
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Ya existe un cargo con el nombre '{nombre}'",
+        )
     await db.refresh(cargo)
     return cargo
 

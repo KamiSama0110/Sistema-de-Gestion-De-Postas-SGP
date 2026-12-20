@@ -1,7 +1,7 @@
 """Pruebas del ciclo de vida de las guardias de ASP."""
 
 import warnings
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 
 from fabricas import (
     CI_MASCULINO,
@@ -274,6 +274,22 @@ def test_novedades_solo_en_guardias_activas(cliente_admin):
     )
     assert respuesta.status_code == 400
     assert "guardias activas" in respuesta.json()["detail"]
+
+
+def test_confirmar_llegada_acepta_hora_con_zona_horaria(cliente_admin):
+    asp, _, turno_posta = _preparar(cliente_admin)
+    guardia = _crear_guardia(cliente_admin, asp, turno_posta).json()
+    fecha = date.fromisoformat(guardia["fecha"])
+    llegada = datetime.combine(fecha, datetime.min.time()).replace(
+        hour=8, minute=15, tzinfo=timezone.utc
+    )
+
+    respuesta = cliente_admin.patch(
+        f"/api/v1/guardias/{guardia['id']}/confirmar-llegada",
+        json={"hora_llegada": llegada.isoformat()},
+    )
+    assert respuesta.status_code == 200
+    assert respuesta.json()["tardanza_minutos"] == 15
 
 
 def test_llegada_fuera_de_rango_horario(cliente_admin):

@@ -21,9 +21,9 @@ services:
         required: false
     environment:
       DATABASE_URL: postgresql://sgp:sgp@db:5432/sgp_db
-      SECRET_KEY: ${SECRET_KEY:-cambia-esta-clave-segura-a-32-o-mas-caracteres}
+      SECRET_KEY: ${SECRET_KEY:?Define SECRET_KEY (min 32 caracteres)}
       ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
-      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-CambiaEstaClaveSegura123}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Define ADMIN_PASSWORD}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173}
       DEBUG: "false"
     depends_on:
@@ -37,6 +37,8 @@ services:
       context: ./frontend
       args:
         VITE_API_URL: ${VITE_API_URL:-http://localhost:8000/api/v1}
+    environment:
+      CSP_CONNECT_SRC: ${CSP_CONNECT_SRC:-http://localhost:8000}
     depends_on:
       - backend
     ports:

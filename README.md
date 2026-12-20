@@ -456,14 +456,14 @@ SGP/
 | `npm run dev` | Servidor de desarrollo (puerto 5173). |
 | `npm run build` | Compilación para producción en `dist/`. |
 | `npm run preview` | Sirve localmente la compilación de producción. |
-| `npm run lint` | oxlint y ESLint con corrección automática. |
+| `npm run lint` | oxlint y ESLint con corrección automática (modifica archivos). |
 | `npm run format` | Formatea el código con Prettier. |
 
 ---
 
 ## Pruebas
 
-**Backend (pytest + httpx, SQLite en memoria, sin depender de PostgreSQL):** 334 pruebas que cubren autenticación, roles (admin/cuadro), CRUD principales, planes/guardias, reportes, importación, auditoría, configuración y utilidades. La cobertura medida más reciente fue 73.66% (umbral mínimo en CI: 68%).
+**Backend (pytest + httpx, SQLite en memoria, sin depender de PostgreSQL):** 343 pruebas que cubren autenticación, roles (admin/cuadro), CRUD principales, planes/guardias, reportes, importación, auditoría, configuración y utilidades. La cobertura medida más reciente fue 73.66% (umbral mínimo en CI: 68%).
 
 ```bash
 cd backend
@@ -471,7 +471,7 @@ source .venv/bin/activate
 python -m pytest
 ```
 
-**Frontend (Vitest + Vue Test Utils):** 11 pruebas para el store de autenticación, el interceptor de refresh de Axios y los guards del router.
+**Frontend (Vitest + Vue Test Utils):** 14 pruebas para el store de autenticación, el interceptor de refresh de Axios, guards del router y componentes clave.
 
 ```bash
 cd frontend
@@ -510,8 +510,7 @@ Capturas reales del sistema (con datos de prueba). Archivos en `docs/capturas/`.
 - Panel principal unificado con alertas accionables y reglas de cálculo coherentes con los reportes.
 - Exportación de reportes a PDF y Excel.
 - Interfaz y mensajes de error del backend completamente en español.
-- Suite de 315 pruebas automáticas del backend (`pytest` sobre SQLite) y lint del
-  frontend sin avisos.
+- Suite de 343 pruebas automáticas del backend (`pytest` sobre SQLite) y 14 del frontend (`vitest`).
 
 ### Limitaciones conocidas
 

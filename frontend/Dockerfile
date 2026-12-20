@@ -16,8 +16,11 @@ RUN npm run build
 # Etapa de servicio
 FROM nginx:alpine
 
-COPY nginx.conf /etc/nginx/conf.d/default.conf
+# Plantilla: nginx la renderiza y permite configurar connect-src por entorno.
+COPY nginx.conf /etc/nginx/templates/default.conf.template
 COPY --from=build /app/dist /usr/share/nginx/html
+
+ENV CSP_CONNECT_SRC=http://localhost:8000
 
 EXPOSE 80
 

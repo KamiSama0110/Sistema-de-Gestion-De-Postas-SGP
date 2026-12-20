@@ -35,11 +35,13 @@ Aplicación web para planificar, controlar y reportar las guardias de seguridad 
 - [Funcionalidades](#funcionalidades)
 - [Reglas de negocio](#reglas-de-negocio)
 - [Tecnologías](#tecnologías)
+- [Cómo está organizado](#cómo-está-organizado)
 - [Requisitos](#requisitos)
 - [Instalación y puesta en marcha](#instalación-y-puesta-en-marcha)
 - [Variables de entorno](#variables-de-entorno)
 - [Datos de prueba](#datos-de-prueba)
 - [Roles y permisos](#roles-y-permisos)
+- [Seguridad (resumen)](#seguridad-resumen)
 - [API](#api)
 - [Estructura del proyecto](#estructura-del-proyecto)
 - [Comandos útiles](#comandos-útiles)
@@ -143,6 +145,13 @@ Todos los reportes se exportan a **PDF** y **Excel (.xlsx)** directamente desde 
 | **Base de datos** | PostgreSQL con migraciones Alembic |
 | **Herramientas** | npm · FastAPI CLI · ESLint · oxlint · Prettier |
 | **Diseño** | Paleta corporativa azul (`#1565C0`), iconos Material Design Icons, fuente Roboto |
+
+## Cómo está organizado
+
+- **Frontend (`frontend/`)**: aplicación Vue 3. La interfaz está en `src/views/`, el estado de sesión en `src/stores/`, las llamadas a la API en `src/api/` y las rutas/permisos en `src/router/`.
+- **Backend (`backend/`)**: API FastAPI bajo `/api/v1`. Las rutas están en `app/routers/`, la lógica de negocio en `app/services/`, los modelos de base de datos en `app/models/` y los esquemas de validación en `app/schemas/`.
+- **Base de datos**: PostgreSQL. Los cambios de esquema se manejan con migraciones Alembic (`backend/alembic/`).
+- **Autenticación**: inicio de sesión con JWT (access token) y refresh token. El rol real del usuario se valida en la base de datos en cada petición.
 
 ---
 
@@ -284,7 +293,21 @@ El conjunto completo incluye:
 
 El rol se lee de la base de datos en cada petición, no del token.
 
-**Cuentas de cuadro:** el administrador crea primero el cuadro (`POST /cuadros`) y después su cuenta de acceso (`POST /cuadros/{id}/cuenta`).
+**Cuentas de cuadro:** el administrador crea primero el cuadro (`POST /cuadros`) y después su cuenta (`POST /cuadros/{id}/cuenta`). La contraseña inicial la asigna el administrador; el cuadro puede cambiarla desde su sesión.
+
+## Seguridad (resumen)
+
+- **Sesión**: al iniciar sesión se entrega un access token (JWT, corta duración) y un refresh token (más larga duración). El access token se usa en memoria en el frontend; el refresh token se guarda en `sessionStorage`.
+- **Refresh y cierre de sesión**: el refresh token se rota al renovarse. Al cerrar sesión, el access token queda revocado en la base de datos, por lo que no se puede reutilizar aunque todavía no haya expirado.
+- **Contraseñas y secretos**: las contraseñas se guardan con hash (`bcrypt`). `SECRET_KEY` y `ADMIN_PASSWORD` se validan por configuración; en producción (`DEBUG=false`) no se permite usar contraseñas de demostración conocidas.
+- **Protecciones extra**: límite de intentos en login/refresh, validación de roles en backend, CORS configurable y cabeceras de seguridad en la API.
+
+### Limitaciones actuales
+
+- Sin notificaciones push.
+- Pensado para una sola instancia (no distribuido).
+- Sin multi-tenant.
+- Sin pruebas automáticas de extremo a extremo en navegador.
 
 ---
 
@@ -416,26 +439,27 @@ SGP/
 
 ## Pruebas
 
-El backend tiene una suite de **315 pruebas** con `pytest` que cubre la API
-completa —autenticación, catálogos, guardias de ASP y de cuadros, planes,
-incidencias, panel, reportes, auditoría e importación desde Excel— y las
-utilidades compartidas.
+**Backend (pytest + httpx, SQLite en memoria, sin depender de PostgreSQL):** 334 pruebas que cubren autenticación, roles (admin/cuadro), CRUD principales, planes/guardias, reportes, importación, auditoría, configuración y utilidades. La cobertura medida más reciente fue 73.66% (umbral mínimo en CI: 68%).
 
 ```bash
 cd backend
-pip install -r requirements-dev.txt
+source .venv/bin/activate
 python -m pytest
 ```
 
-Corren contra un SQLite temporal, sin PostgreSQL ni servidor levantado, y cada
-prueba parte de una base vacía. El detalle de la infraestructura, los fixtures
-disponibles y las limitaciones está en
-[`backend/tests/README.md`](backend/tests/README.md).
+**Frontend (Vitest + Vue Test Utils):** 11 pruebas para el store de autenticación, el interceptor de refresh de Axios y los guards del router.
 
-El frontend se valida con `npm run build`, `npx oxlint src` y `npx eslint src`;
-todavía no tiene pruebas automatizadas.
+```bash
+cd frontend
+npm run lint
+npm run test
+npm run build
+```
 
----
+**Migraciones (CI):** se validan contra PostgreSQL real con `alembic upgrade head`, `downgrade base`, `upgrade head` y `alembic check`.
+
+**Docker (CI):** el workflow construye/levanta el stack y comprueba `/health`, la raíz del frontend y `/login`. Prueba local pendiente por el usuario (sin descargar imágenes).
+
 
 ## Estado del proyecto
 

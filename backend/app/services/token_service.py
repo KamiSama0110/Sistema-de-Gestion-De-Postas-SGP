@@ -8,6 +8,7 @@ from app.core.config import settings
 from app.core.security import generate_refresh_token, hash_refresh_token
 from app.models.access_token_revocado import AccessTokenRevocado
 from app.models.refresh_token import RefreshToken
+from app.models.usuario import Usuario
 
 
 def _ahora_utc() -> datetime:
@@ -93,16 +94,17 @@ async def revocar_refresh_token(db: AsyncSession, refresh_raw: str | None) -> No
         await db.commit()
 
 
-async def revocar_todos_refresh_tokens(db: AsyncSession, usuario_id: int) -> None:
+async def invalidar_sesiones_usuario(db: AsyncSession, usuario: Usuario) -> None:
+    """Cierra las sesiones previas al cambiar credenciales (sin confirmar)."""
+    usuario.sesion_version += 1
     await db.execute(
         update(RefreshToken)
         .where(
-            RefreshToken.usuario_id == usuario_id,
+            RefreshToken.usuario_id == usuario.id,
             RefreshToken.revocado_en.is_(None),
         )
         .values(revocado_en=_ahora_utc())
     )
-    await db.commit()
 
 
 async def revocar_access_token(db: AsyncSession, jti: str, expires_at: datetime) -> None:

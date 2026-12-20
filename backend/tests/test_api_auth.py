@@ -137,6 +137,61 @@ def test_refresh_de_usuario_inactivo(cliente, admin, bd, hash_admin):
     assert respuesta.json()["detail"] == "Usuario no encontrado o inactivo"
 
 
+def test_refresh_rechaza_cuadro_desactivado(cliente_admin, bd, hash_admin):
+    cargo = crear_cargo(cliente_admin)
+    cuadro = crear_cuadro(cliente_admin, cargo_id=cargo["id"])
+    bd.agregar(
+        Usuario(
+            username="cuadro.refresh",
+            hashed_password=hash_admin,
+            rol="cuadro",
+            cuadro_id=cuadro["id"],
+            activo=True,
+        )
+    )
+    tokens = _login(cliente_admin, username="cuadro.refresh").json()
+
+    def _desactivar(sesion):
+        from sqlalchemy import select
+
+        from app.models.cuadro import Cuadro
+
+        async def _run(s):
+            resultado = await s.execute(select(Cuadro).where(Cuadro.id == cuadro["id"]))
+            resultado.scalar_one().activo = False
+
+        return _run(sesion)
+
+    bd.ejecutar(_desactivar)
+
+    respuesta = cliente_admin.post(
+        "/api/v1/auth/refresh", json={"refresh_token": tokens["refresh_token"]}
+    )
+    assert respuesta.status_code == 401
+    assert respuesta.json()["detail"] == "Usuario no encontrado o inactivo"
+
+
+def test_reset_password_invalida_access_token(cliente, admin, bd):
+    token = _login(cliente).json()["access_token"]
+
+    def _reset(sesion):
+        from crear_admin import asegurar_admin
+
+        async def _run(s):
+            await asegurar_admin(
+                s, username="admin", password=CLAVE_ADMIN, reset_password=True
+            )
+
+        return _run(sesion)
+
+    bd.ejecutar(_reset)
+
+    respuesta = cliente.get(
+        "/api/v1/auth/me", headers={"Authorization": f"Bearer {token}"}
+    )
+    assert respuesta.status_code == 401
+
+
 def test_logout_revoca_el_access_token(cliente, admin):
     tokens = _login(cliente).json()
     cabeceras = {"Authorization": f"Bearer {tokens['access_token']}"}

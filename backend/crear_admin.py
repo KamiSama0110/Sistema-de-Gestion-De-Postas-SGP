@@ -27,6 +27,7 @@ from app.core.config import settings  # noqa: E402
 from app.core.database import AsyncSessionLocal  # noqa: E402
 from app.core.security import get_password_hash  # noqa: E402
 from app.models.usuario import Usuario  # noqa: E402
+from app.services.token_service import invalidar_sesiones_usuario  # noqa: E402
 import app.models  # noqa: F401,E402  (registra modelos)
 
 
@@ -69,6 +70,7 @@ async def asegurar_admin(
     usuario.hashed_password = get_password_hash(password)
     usuario.activo = True
     usuario.rol = "admin"
+    await invalidar_sesiones_usuario(db, usuario)
     await db.commit()
     return "updated"
 

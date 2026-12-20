@@ -44,7 +44,9 @@ def create_access_token(data: dict, expires_delta: timedelta | None = None) -> s
             minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES
         )
     jti = str(uuid.uuid4())
-    to_encode.update({"type": "access", "exp": expire, "jti": jti})
+    to_encode.update(
+        {"type": "access", "exp": expire, "jti": jti, "ver": data.get("ver", 0)}
+    )
     return jwt.encode(to_encode, settings.SECRET_KEY, algorithm=settings.ALGORITHM)
 
 
@@ -107,15 +109,15 @@ async def get_current_user(
         select(Usuario).options(selectinload(Usuario.cuadro)).where(Usuario.username == username)
     )
     usuario = result.scalar_one_or_none()
-    if not usuario or not usuario.activo:
+    if not usuario or not usuario.puede_autenticarse():
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Usuario no encontrado o inactivo",
         )
-    if usuario.rol == "cuadro" and (usuario.cuadro is None or not usuario.cuadro.activo):
+    if payload.get("ver", 0) != usuario.sesion_version:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Usuario no encontrado o inactivo",
+            detail="La sesión fue cerrada. Inicie sesión de nuevo",
         )
     set_current_user(usuario.username)
     return usuario

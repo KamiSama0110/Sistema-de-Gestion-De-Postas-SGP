@@ -34,7 +34,6 @@ from app.services.token_service import (
     obtener_usuario_id_por_token,
     revocar_access_token,
     revocar_refresh_token,
-    revocar_todos_refresh_tokens,
     rotar_refresh_token,
 )
 
@@ -58,7 +57,9 @@ async def login(
     await registrar_evento_auth(db, "login")
     await actualizar_ultimo_acceso(db, usuario)
     refresh_token = await crear_refresh_token(db, usuario.id)
-    access_token = create_access_token(data={"sub": usuario.username})
+    access_token = create_access_token(
+        data={"sub": usuario.username, "ver": usuario.sesion_version}
+    )
     return TokenResponse(access_token=access_token, refresh_token=refresh_token)
 
 
@@ -76,7 +77,7 @@ async def refresh(
             detail="La sesión expiró. Inicie sesión de nuevo",
         )
     usuario = await get_usuario_by_id(db, usuario_id)
-    if not usuario or not usuario.activo:
+    if not usuario or not usuario.puede_autenticarse():
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Usuario no encontrado o inactivo",
@@ -85,7 +86,9 @@ async def refresh(
     set_current_user(usuario.username)
     await registrar_evento_auth(db, "refresh_token")
     await db.commit()
-    access_token = create_access_token(data={"sub": usuario.username})
+    access_token = create_access_token(
+        data={"sub": usuario.username, "ver": usuario.sesion_version}
+    )
     return TokenResponse(access_token=access_token, refresh_token=nuevo_refresh)
 
 
@@ -121,7 +124,6 @@ async def cambiar_contrasena(
     db: AsyncSession = Depends(get_db),
 ):
     await cambiar_password(db, usuario, datos.password_actual, datos.password_nueva)
-    await revocar_todos_refresh_tokens(db, usuario.id)
     await registrar_evento_auth(db, "cambiar_password")
     await db.commit()
     return MensajeResponse(mensaje="Contraseña actualizada correctamente")

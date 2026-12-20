@@ -746,7 +746,7 @@ async function abrirEditar(posta) {
       ubicacion: res.data.ubicacion || '',
       observaciones: res.data.observaciones || '',
     }
-  } catch {
+  } catch (e) {
     form.value = {
       nombre: posta.nombre,
       tipo: posta.tipo,
@@ -754,6 +754,9 @@ async function abrirEditar(posta) {
       ubicacion: '',
       observaciones: '',
     }
+    toast.warning(
+      normalizeApiError(e, 'No se pudo cargar el detalle completo de la posta'),
+    )
   }
   errores.value = {}
   dialogForm.value = true

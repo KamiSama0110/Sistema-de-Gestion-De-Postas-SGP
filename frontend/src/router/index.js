@@ -138,7 +138,13 @@ router.beforeEach(async (to) => {
     if (!auth.usuario) {
       const cargado = await auth.cargarUsuario()
       if (!cargado) {
-        return { name: 'login' }
+        // Solo forzar login si la sesión dejó de ser válida (401/refresh fallido).
+        if (!auth.isAuthenticated()) {
+          useToast().warning('Su sesión expiró. Inicie sesión nuevamente.')
+          return { name: 'login' }
+        }
+        // Error transitorio de red/servidor: mantener la sesión, reintentar luego.
+        return true
       }
     }
     const roles = to.meta.roles
@@ -154,8 +160,7 @@ router.beforeEach(async (to) => {
       if (!restaurada) return true
     }
     if (!auth.usuario) {
-      const cargado = await auth.cargarUsuario()
-      if (!cargado) return true
+      await auth.cargarUsuario()
     }
     return { name: auth.esCuadro ? 'mis-guardias' : 'dashboard' }
   }

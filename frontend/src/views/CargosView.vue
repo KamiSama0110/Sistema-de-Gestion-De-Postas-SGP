@@ -456,7 +456,7 @@ async function guardar() {
 
 async function toggleEstado(cargo) {
   if (estadoEnCurso.value.has(cargo.id)) return
-  estadoEnCurso.value.add(cargo.id)
+  estadoEnCurso.value = new Set([...estadoEnCurso.value, cargo.id])
   const estabaActivo = cargo.activo
   cargo.activo = !estabaActivo
   try {
@@ -478,7 +478,9 @@ async function toggleEstado(cargo) {
     cargo.activo = estabaActivo
     toast.error(normalizeApiError(e, 'Error al cambiar estado'))
   } finally {
-    estadoEnCurso.value.delete(cargo.id)
+    const siguiente = new Set(estadoEnCurso.value)
+    siguiente.delete(cargo.id)
+    estadoEnCurso.value = siguiente
   }
 }
 

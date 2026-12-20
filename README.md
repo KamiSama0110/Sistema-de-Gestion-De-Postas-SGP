@@ -46,6 +46,7 @@ Aplicación web para planificar, controlar y reportar las guardias de seguridad 
 - [Estructura del proyecto](#estructura-del-proyecto)
 - [Comandos útiles](#comandos-útiles)
 - [Pruebas](#pruebas)
+- [Capturas de pantalla](#capturas-de-pantalla)
 - [Estado del proyecto](#estado-del-proyecto)
 
 ---
@@ -459,6 +460,20 @@ npm run build
 **Migraciones (CI):** se validan contra PostgreSQL real con `alembic upgrade head`, `downgrade base`, `upgrade head` y `alembic check`.
 
 **Docker (CI):** el workflow construye/levanta el stack y comprueba `/health`, la raíz del frontend y `/login`. Prueba local pendiente por el usuario (sin descargar imágenes).
+
+
+## Capturas de pantalla
+
+Capturas reales del sistema (con datos de prueba). Archivos en `docs/capturas/`.
+
+| Vista | Captura |
+|-------|---------|
+| Inicio de sesión | ![Inicio de sesión](docs/capturas/login.png) |
+| Panel principal | ![Panel principal](docs/capturas/panel.png) |
+| ASP | ![ASP](docs/capturas/asp.png) |
+| Guardias | ![Guardias](docs/capturas/guardias.png) |
+| Plan mensual de cuadros | ![Plan mensual de cuadros](docs/capturas/plan-mensual-cuadros.png) |
+| Importación Excel | ![Importación Excel](docs/capturas/importacion-excel.png) |
 
 
 ## Estado del proyecto

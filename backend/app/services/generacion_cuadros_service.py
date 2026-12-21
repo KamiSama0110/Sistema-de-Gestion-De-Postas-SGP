@@ -1,5 +1,3 @@
-import math
-import random
 from datetime import date
 
 from fastapi import HTTPException, status
@@ -16,6 +14,7 @@ from app.services.guardia_cuadro_service import (
     MAX_GUARDIAS_CUADRO_POR_MES,
     validar_asignacion,
 )
+from app.utils.planificacion import asignar_por_grupo
 
 _DIAS_POR_MES = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
 
@@ -27,90 +26,38 @@ def _dias_del_mes(anio: int, mes: int) -> list[date]:
     return [date(anio, mes, dia) for dia in range(1, dia_max + 1)]
 
 
-def _ordenar_candidatos(
-    candidatos: list[dict],
-    historial: dict[int, date | None],
-    semilla: int | None,
-) -> list[dict]:
-    """Prioridad: más tiempo sin guardia primero (sin historial va primero).
-
-    Desempate por id; con semilla, por un orden pseudoaleatorio reproducible.
-    """
-    orden = sorted(candidatos, key=lambda c: c["cuadro_id"])
-    if semilla is not None:
-        random.Random(semilla).shuffle(orden)
-    orden.sort(
-        key=lambda c: (
-            0 if historial.get(c["cuadro_id"]) is None else 1,
-            historial.get(c["cuadro_id"]) or date.min,
-        )
-    )
-    return orden
-
-
-def _seleccionar_slots(slots_ordenados: list[dict], k: int) -> list[dict]:
-    """Hasta k slots elegidos con espaciado uniforme sobre la lista ordenada."""
-    n = len(slots_ordenados)
-    if k >= n:
-        return list(slots_ordenados)
-    if k <= 0:
-        return []
-    indices = sorted({math.floor((i + 0.5) * n / k) for i in range(k)})
-    return [slots_ordenados[i] for i in indices]
-
-
 def generar_asignaciones(
     cuadros: list[dict],
     slots: list[dict],
     historial: dict[int, date | None],
     semilla: int | None = None,
 ) -> tuple[list[dict], list[str]]:
-    
-    asignaciones: list[dict] = []
-    advertencias: list[str] = []
-    for franja_id in sorted({s["franja_id"] for s in slots}):
-        slots_franja = sorted(
-            (s for s in slots if s["franja_id"] == franja_id),
-            key=lambda s: s["fecha"],
+    """Adaptador de cuadros: traduce reglas de dominio al motor genérico."""
+    if not slots:
+        return [], []
+
+    nombres_franja = {s["franja_id"]: s["franja_nombre"] for s in slots}
+    sexo_franja = {s["franja_id"]: s["sexo_permitido"] for s in slots}
+
+    asignaciones, grupos_sin_candidatos = asignar_por_grupo(
+        slots,
+        cuadros,
+        id_key="cuadro_id",
+        grupo_slot="franja_id",
+        compatible=lambda c, s: c["sexo"] == s["sexo_permitido"],
+        prioridad_slot=lambda s: s["es_finde"],
+        bloqueado=lambda c, s: s["es_finde"] and c["sin_guardia_vie_dom"],
+        historial=historial,
+        semilla=semilla,
+    )
+
+    advertencias = []
+    for franja_id in grupos_sin_candidatos:
+        sexo = sexo_franja[franja_id]
+        nombre = nombres_franja[franja_id]
+        advertencias.append(
+            f"No hay cuadros activos de sexo {sexo.value} disponibles para la franja {nombre}"
         )
-        if not slots_franja:
-            continue
-
-        sexo = slots_franja[0]["sexo_permitido"]
-        franja_nombre = slots_franja[0]["franja_nombre"]
-        candidatos = _ordenar_candidatos(
-            [c for c in cuadros if c["sexo"] == sexo], historial, semilla
-        )
-        if not candidatos:
-            advertencias.append(
-                f"No hay cuadros activos de sexo {sexo.value} disponibles para la franja {franja_nombre}"
-            )
-            continue
-        seleccionados = _seleccionar_slots(slots_franja, len(candidatos))
-
-        # Viernes a domingo primero (solo sin marca); después lunes a
-        # jueves con el resto, incluidos los marcados.
-        vie_dom = [s for s in seleccionados if s["es_finde"]]
-        lun_jue = [s for s in seleccionados if not s["es_finde"]]
-
-        disponibles = list(candidatos)
-        for slot in vie_dom + lun_jue:
-            idx = None
-            for i, cand in enumerate(disponibles):
-                if slot["es_finde"] and cand["sin_guardia_vie_dom"]:
-                    continue
-                idx = i
-                break
-            if idx is None:
-                continue
-            candidato = disponibles.pop(idx)
-            asignaciones.append(
-                {
-                    "fecha": slot["fecha"],
-                    "franja_id": franja_id,
-                    "cuadro_id": candidato["cuadro_id"],
-                }
-            )
     return asignaciones, advertencias
 
 

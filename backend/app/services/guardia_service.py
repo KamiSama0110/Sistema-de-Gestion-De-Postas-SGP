@@ -21,6 +21,7 @@ from app.schemas.guardia import (
 )
 from app.services.posta_service import get_turno_by_id
 from app.utils.cierre import condicion_asp_sin_cerrar
+from app.utils.pagination import contar, paginar
 
 
 def strip_timezone(dt: datetime) -> datetime:
@@ -156,11 +157,11 @@ async def listar_guardias(
     if posta_id:
         query = query.where(TurnoPosta.posta_id == posta_id)
 
-    total_result = await db.execute(select(func.count()).select_from(query.subquery()))
-    total = total_result.scalar()
 
-    query = query.order_by(Guardia.fecha.desc(), Guardia.id.desc())
-    query = query.offset((page - 1) * size).limit(size)
+    total = await contar(db, query)
+    query = paginar(
+        query.order_by(Guardia.fecha.desc(), Guardia.id.desc()), page=page, size=size
+    )
     result = await db.execute(query)
     guardias = result.scalars().all()
 
@@ -314,11 +315,10 @@ async def listar_novedades(
 
     query = select(Novedad).where(Novedad.guardia_id == guardia_id)
 
-    total_q = select(func.count()).select_from(query.subquery())
-    total = (await db.execute(total_q)).scalar() or 0
 
+    total = await contar(db, query)
     result = await db.execute(
-        query.order_by(Novedad.fecha_hora.desc()).offset((page - 1) * size).limit(size)
+        paginar(query.order_by(Novedad.fecha_hora.desc()), page=page, size=size)
     )
     novedades = result.scalars().all()
     return {"total": total, "page": page, "size": size, "items": novedades}

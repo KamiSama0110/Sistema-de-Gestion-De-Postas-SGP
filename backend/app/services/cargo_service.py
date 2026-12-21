@@ -9,6 +9,7 @@ from app.models.cuadro import Cuadro
 from app.models.enums import AmbitoCargoEnum, EstadoASPEnum
 from app.schemas.cargo import CargoCreate, CargoUpdate
 from app.utils.sql import _escape_like
+from app.utils.pagination import contar, paginar
 
 
 def _nombre_normalizado(nombre: str) -> str:
@@ -48,12 +49,9 @@ async def listar_cargos(
             Cargo.nombre.ilike(f"%{escaped}%") | Cargo.descripcion.ilike(f"%{escaped}%")
         )
 
-    total_q = select(func.count()).select_from(query.subquery())
-    total = (await db.execute(total_q)).scalar() or 0
 
-    result = await db.execute(
-        query.order_by(Cargo.nombre).offset((page - 1) * size).limit(size)
-    )
+    total = await contar(db, query)
+    result = await db.execute(paginar(query.order_by(Cargo.nombre), page=page, size=size))
     cargos = result.scalars().all()
     return {"total": total, "page": page, "size": size, "items": cargos}
 

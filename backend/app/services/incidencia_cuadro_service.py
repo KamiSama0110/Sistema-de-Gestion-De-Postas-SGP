@@ -19,6 +19,7 @@ from app.models.usuario import Usuario
 from app.schemas.incidencia import IncidenciaCreate, IncidenciaUpdate
 from app.services.asp_service import get_asp_by_id
 from app.services.posta_service import get_posta_by_id
+from app.utils.pagination import contar, paginar
 
 ESTADOS_PERMITIDOS_INCIDENCIA = {
     EstadoGuardiaCuadroEnum.activa,
@@ -181,13 +182,13 @@ async def listar_incidencias(
             IncidenciaCuadro.requiere_seguimiento == requiere_seguimiento
         )
 
-    count_query = select(func.count()).select_from(query.subquery())
-    total = (await db.execute(count_query)).scalar() or 0
 
-    query = query.order_by(
-        IncidenciaCuadro.fecha_hora.desc(), IncidenciaCuadro.id.desc()
+    total = await contar(db, query)
+    query = paginar(
+        query.order_by(IncidenciaCuadro.fecha_hora.desc(), IncidenciaCuadro.id.desc()),
+        page=page,
+        size=size,
     )
-    query = query.offset((page - 1) * size).limit(size)
     items = (await db.execute(query)).scalars().all()
 
     return {"total": total, "page": page, "size": size, "items": items}

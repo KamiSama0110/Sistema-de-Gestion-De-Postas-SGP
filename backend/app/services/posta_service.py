@@ -12,6 +12,7 @@ from app.schemas.posta import (
     TurnoPostaUpdate,
 )
 from app.utils.sql import _escape_like
+from app.utils.pagination import contar, paginar
 
 
 def calcular_cruza_medianoche(hora_inicio, hora_fin) -> bool:
@@ -48,12 +49,9 @@ async def listar_postas(
         escaped = _escape_like(buscar)
         query = query.where(Posta.nombre.ilike(f"%{escaped}%"))
 
-    total_q = select(func.count()).select_from(query.subquery())
-    total = (await db.execute(total_q)).scalar() or 0
 
-    result = await db.execute(
-        query.order_by(Posta.nombre).offset((page - 1) * size).limit(size)
-    )
+    total = await contar(db, query)
+    result = await db.execute(paginar(query.order_by(Posta.nombre), page=page, size=size))
     postas = result.scalars().all()
 
     turno_counts = {}
@@ -173,21 +171,20 @@ async def listar_turnos(
             )
         return query
 
+
     conteo_query = aplicar_filtros(
         select(TurnoPosta.id).join(Posta, TurnoPosta.posta_id == Posta.id)
     )
-    total_result = await db.execute(
-        select(func.count()).select_from(conteo_query.subquery())
-    )
-    total = total_result.scalar()
+    total = await contar(db, conteo_query)
 
     datos_query = aplicar_filtros(
         select(TurnoPosta, Posta.nombre.label("posta_nombre")).join(
             Posta, TurnoPosta.posta_id == Posta.id
         )
     )
-    datos_query = datos_query.order_by(Posta.nombre, TurnoPosta.hora_inicio)
-    datos_query = datos_query.offset((page - 1) * size).limit(size)
+    datos_query = paginar(
+        datos_query.order_by(Posta.nombre, TurnoPosta.hora_inicio), page=page, size=size
+    )
 
     result = await db.execute(datos_query)
     filas = result.all()

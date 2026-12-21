@@ -12,6 +12,7 @@ from app.models.guardia import Guardia
 from app.models.posta import Posta, TurnoPosta
 from app.schemas.asp import ASPCambiarEstado, ASPCreate, ASPUpdate
 from app.utils.sql import _escape_like
+from app.utils.pagination import contar, paginar
 
 TRANSICIONES_ASP = {
     "activo": {"baja_temporal", "baja_definitiva", "suspendido"},
@@ -75,10 +76,9 @@ async def listar_asp(
             | ASP.ci.ilike(f"%{escaped}%")
         )
 
-    total_result = await db.execute(select(func.count()).select_from(query.subquery()))
-    total = total_result.scalar()
 
-    query = query.offset((page - 1) * size).limit(size)
+    total = await contar(db, query)
+    query = paginar(query, page=page, size=size)
     result = await db.execute(query)
     items = result.scalars().all()
 

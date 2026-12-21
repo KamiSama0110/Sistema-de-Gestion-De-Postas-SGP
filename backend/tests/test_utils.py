@@ -167,6 +167,22 @@ def test_validar_password_rechaza_demo():
 
 
 # ---------------------------------------------------------------------------
+# Paginación
+# ---------------------------------------------------------------------------
+
+
+def test_paginar_aplica_offset_y_limit():
+    from sqlalchemy import select
+    from app.models.cargo import Cargo
+    from app.utils.pagination import paginar
+
+    query = paginar(select(Cargo), page=3, size=10)
+    sql = str(query.compile(compile_kwargs={"literal_binds": True}))
+    assert "LIMIT 10" in sql
+    assert "OFFSET 20" in sql
+
+
+# ---------------------------------------------------------------------------
 # Regla de cierre de guardias
 # ---------------------------------------------------------------------------
 

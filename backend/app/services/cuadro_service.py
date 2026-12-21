@@ -1,4 +1,5 @@
 from datetime import date
+from app.utils.pagination import contar, paginar
 
 from fastapi import HTTPException, status
 from sqlalchemy import func, or_, select
@@ -112,11 +113,9 @@ async def listar_cuadros(
     if sin_guardia_vie_dom is not None:
         query = query.where(Cuadro.sin_guardia_vie_dom == sin_guardia_vie_dom)
 
-    count_query = select(func.count()).select_from(query.subquery())
-    total = (await db.execute(count_query)).scalar() or 0
 
-    query = query.order_by(Cuadro.apellidos, Cuadro.nombre)
-    query = query.offset((page - 1) * size).limit(size)
+    total = await contar(db, query)
+    query = paginar(query.order_by(Cuadro.apellidos, Cuadro.nombre), page=page, size=size)
 
     result = await db.execute(query)
     items = result.scalars().all()

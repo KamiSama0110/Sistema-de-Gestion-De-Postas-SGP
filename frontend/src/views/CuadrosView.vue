@@ -551,6 +551,7 @@ import { soloDigitos } from '../utils/formatters'
 import { useToast } from '../composables/useToast'
 import ImportarDialog from '../components/ImportarDialog.vue'
 import SkeletonList from '../components/SkeletonList.vue'
+import { debounce } from '@/utils/debounce'
 
 const toast = useToast()
 const { mobile, xs } = useDisplay()
@@ -632,13 +633,6 @@ function emptyForm() {
   }
 }
 
-function debounce(fn, ms) {
-  let timer
-  return (...args) => {
-    clearTimeout(timer)
-    timer = setTimeout(() => fn(...args), ms)
-  }
-}
 
 const onBuscar = debounce(() => {
   pagina.value = 1

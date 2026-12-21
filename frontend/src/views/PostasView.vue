@@ -580,6 +580,7 @@ import { normalizeApiError } from '../utils/error'
 import { useToast } from '../composables/useToast'
 import SkeletonList from '../components/SkeletonList.vue'
 import ImportarDialog from '../components/ImportarDialog.vue'
+import { debounce } from '@/utils/debounce'
 
 const toast = useToast()
 const dialogImportar = ref(false)
@@ -682,10 +683,6 @@ function tipoColor(tipo) { return tipoMap[tipo]?.color || 'grey' }
 function emptyForm() { return { nombre: '', tipo: null, descripcion: '', ubicacion: '', observaciones: '' } }
 function emptyTurnoForm() { return { nombre: '', hora_inicio: '', hora_fin: '', asp_requeridos: 1 } }
 
-function debounce(fn, ms) {
-  let timer
-  return (...args) => { clearTimeout(timer); timer = setTimeout(() => fn(...args), ms) }
-}
 
 const onBuscar = debounce(() => { pagina.value = 1; cargarPostas() }, 300)
 

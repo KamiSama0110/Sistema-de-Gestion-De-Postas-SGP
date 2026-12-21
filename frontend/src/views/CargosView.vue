@@ -288,6 +288,7 @@ import { normalizeApiError } from '../utils/error'
 import { useToast } from '../composables/useToast'
 import SkeletonList from '../components/SkeletonList.vue'
 import ImportarDialog from '../components/ImportarDialog.vue'
+import { debounce } from '@/utils/debounce'
 
 const toast = useToast()
 const dialogImportar = ref(false)
@@ -491,13 +492,6 @@ watch(filtroActivos, () => {
 })
 watch(mobile, () => { pagina.value = 1; cargarCargos() })
 
-function debounce(fn, ms) {
-  let timer
-  return (...args) => {
-    clearTimeout(timer)
-    timer = setTimeout(() => fn(...args), ms)
-  }
-}
 
 const onBuscar = debounce(() => {
   pagina.value = 1

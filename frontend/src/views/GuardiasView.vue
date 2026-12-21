@@ -808,6 +808,7 @@ import { aspApi } from '../api/asp'
 import { normalizeApiError } from '../utils/error'
 import { useToast } from '../composables/useToast'
 import SkeletonList from '../components/SkeletonList.vue'
+import { debounce } from '@/utils/debounce'
 
 const toast = useToast()
 const { mobile, xs } = useDisplay()
@@ -1020,10 +1021,6 @@ function emptyNovedadForm() {
   return { tipo: null, descripcion: '', severidad: 'baja' }
 }
 
-function debounce(fn, ms) {
-  let timer
-  return (...args) => { clearTimeout(timer); timer = setTimeout(() => fn(...args), ms) }
-}
 
 const onBuscar = debounce(() => { pagina.value = 1; cargarGuardias() }, 300)
 

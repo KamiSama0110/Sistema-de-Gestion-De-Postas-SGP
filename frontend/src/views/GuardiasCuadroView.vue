@@ -600,6 +600,7 @@ import { normalizeApiError } from '../utils/error'
 import { useToast } from '../composables/useToast'
 import SkeletonList from '../components/SkeletonList.vue'
 import IncidenciasGuardiaDialog from '../components/IncidenciasGuardiaDialog.vue'
+import { debounce } from '@/utils/debounce'
 
 const route = useRoute()
 const router = useRouter()
@@ -826,13 +827,6 @@ function reiniciar() {
   return cargarGuardias()
 }
 
-function debounce(fn, ms) {
-  let timer = null
-  return (...args) => {
-    clearTimeout(timer)
-    timer = setTimeout(() => fn(...args), ms)
-  }
-}
 
 const onBuscar = debounce(() => reiniciar(), 300)
 

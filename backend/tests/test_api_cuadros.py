@@ -239,6 +239,26 @@ def test_cuenta_con_password_corta(cliente_admin):
     assert respuesta.status_code == 422
 
 
+def test_cuenta_rechaza_password_demo(cliente_admin):
+    cargo = crear_cargo(cliente_admin, nombre="Oficial", ambito="cuadro")
+    cuadro = crear_cuadro(cliente_admin, cargo_id=cargo["id"])
+    respuesta = cliente_admin.post(
+        f"/api/v1/cuadros/{cuadro['id']}/cuenta",
+        json={"username": "lgomez", "password": "admin1234"},
+    )
+    assert respuesta.status_code == 422
+
+
+def test_cambio_password_rechaza_password_demo(cliente_admin):
+    cargo = crear_cargo(cliente_admin, nombre="Oficial", ambito="cuadro")
+    cuadro = crear_cuadro(cliente_admin, cargo_id=cargo["id"])
+    respuesta = cliente_admin.patch(
+        f"/api/v1/cuadros/{cuadro['id']}/cuenta/password",
+        json={"password_nueva": "Password"},
+    )
+    assert respuesta.status_code == 422
+
+
 def test_obtener_cuadro_inexistente(cliente_admin):
     assert cliente_admin.get("/api/v1/cuadros/999").status_code == 404
 

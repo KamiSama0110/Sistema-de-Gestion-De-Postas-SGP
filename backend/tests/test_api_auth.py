@@ -285,6 +285,16 @@ def test_cambiar_contrasena_rechaza_clave_debil(cliente, admin):
     assert respuesta.status_code == 422
 
 
+def test_cambiar_contrasena_rechaza_password_demo(cliente, admin):
+    token = _login(cliente).json()["access_token"]
+    respuesta = cliente.patch(
+        "/api/v1/auth/cambiar-contrasena",
+        json={"password_actual": CLAVE_ADMIN, "password_nueva": "admin1234"},
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert respuesta.status_code == 422
+
+
 def test_cuadro_inactivo_no_puede_entrar(cliente_admin, bd, hash_admin):
     cargo = crear_cargo(cliente_admin)
     cuadro = crear_cuadro(cliente_admin, cargo_id=cargo["id"])

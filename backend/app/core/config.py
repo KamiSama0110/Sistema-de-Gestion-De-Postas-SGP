@@ -6,15 +6,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 logger = logging.getLogger(__name__)
 
-_CONTRASENAS_DEMO = {
-    "admin",
-    "admin1234",
-    "admin12345",
-    "password",
-    "12345678",
-    "sgp_password",
-    "cambiar",
-}
+from app.utils.password_policy import CONTRASENAS_DEMO
 
 
 class Settings(BaseSettings):
@@ -70,7 +62,7 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def _rechazar_contrasena_demo_admin(self):
-        if self.ADMIN_PASSWORD.strip().lower() in _CONTRASENAS_DEMO:
+        if self.ADMIN_PASSWORD.strip().lower() in CONTRASENAS_DEMO:
             mensaje = (
                 "La contraseña del administrador no puede ser una contraseña de "
                 "demostración. Configura una contraseña segura en ADMIN_PASSWORD."

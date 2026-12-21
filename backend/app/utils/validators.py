@@ -81,10 +81,15 @@ def validar_ci_cubano(ci: str, fecha_nacimiento: date, sexo: SexoEnum) -> str:
     return ci
 
 
+from app.utils.password_policy import CONTRASENAS_DEMO
+
+
 def validar_password(value: str) -> str:
-    """Valida que la contraseña tenga al menos 8 caracteres."""
+    """Valida longitud mínima y rechaza contraseñas de demostración conocidas."""
     if len(value) < 8:
         raise ValueError("La contraseña debe tener al menos 8 caracteres")
+    if value.strip().lower() in CONTRASENAS_DEMO:
+        raise ValueError("La contraseña es demasiado común. Elija una contraseña más segura")
     return value
 
 

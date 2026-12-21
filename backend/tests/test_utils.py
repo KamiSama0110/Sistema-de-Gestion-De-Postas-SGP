@@ -154,9 +154,16 @@ def test_validar_fecha_no_futura():
 
 
 def test_validar_password():
-    assert validar_password("12345678") == "12345678"
+    assert validar_password("ClaveSegura123") == "ClaveSegura123"
     with pytest.raises(ValueError, match="8 caracteres"):
         validar_password("1234567")
+
+
+def test_validar_password_rechaza_demo():
+    with pytest.raises(ValueError):
+        validar_password("admin1234")
+    with pytest.raises(ValueError):
+        validar_password("Password")
 
 
 # ---------------------------------------------------------------------------

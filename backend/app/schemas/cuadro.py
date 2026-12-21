@@ -11,6 +11,7 @@ from app.utils.validators import (
     normalizar_telefono,
     validar_ci_formato,
     validar_ci_paridad,
+    validar_password,
 )
 
 CI = Annotated[str, StringConstraints(strip_whitespace=True, max_length=20)]
@@ -160,6 +161,16 @@ class CuadroCuentaCreate(BaseModel):
     username: str = Field(..., min_length=3, max_length=50)
     password: str = Field(..., min_length=8, max_length=100)
 
+    @field_validator("password")
+    @classmethod
+    def validar_password_cuenta(cls, v: str) -> str:
+        return validar_password(v)
+
 
 class CuadroCuentaPassword(BaseModel):
     password_nueva: str = Field(..., min_length=8, max_length=100)
+
+    @field_validator("password_nueva")
+    @classmethod
+    def validar_password_nueva(cls, v: str) -> str:
+        return validar_password(v)

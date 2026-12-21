@@ -236,6 +236,7 @@ async def reporte_incidencias(
             and_(
                 Guardia.fecha >= fecha_desde,
                 Guardia.fecha <= fecha_hasta,
+                Guardia.estado != EstadoGuardiaEnum.cancelada,
                 Novedad.tipo.in_(
                     [TipoNovedadEnum.incidente, TipoNovedadEnum.comunicado]
                 ),

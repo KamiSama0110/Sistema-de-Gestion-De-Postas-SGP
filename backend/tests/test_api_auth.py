@@ -1,6 +1,6 @@
 """Pruebas de autenticación: login, refresh, logout y cambio de contraseña."""
 
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
 from conftest import CLAVE_ADMIN
 from fabricas import CI_MASCULINO, crear_cargo, crear_cuadro
@@ -429,6 +429,12 @@ def test_token_revocado_rechazado_tras_logout(cliente, admin):
     assert respuesta.json()["detail"] == "La sesión fue cerrada. Inicie sesión de nuevo"
 
 
+def test_docs_ocultas_por_defecto(cliente):
+    assert cliente.get("/docs").status_code == 404
+    assert cliente.get("/redoc").status_code == 404
+    assert cliente.get("/openapi.json").status_code == 404
+
+
 def test_revocacion_no_depende_de_memoria(cliente, admin, bd):
     from app.core.security import decode_access_token
     from app.models.access_token_revocado import AccessTokenRevocado
@@ -455,7 +461,7 @@ def test_limpieza_borra_solo_expiradas(bd):
     from app.models.access_token_revocado import AccessTokenRevocado
     from app.services.token_service import limpiar_access_tokens_expirados
 
-    ahora = datetime.utcnow()
+    ahora = datetime.now(UTC).replace(tzinfo=None)
     bd.agregar(
         AccessTokenRevocado(jti="expirado-jti", expires_at=ahora - timedelta(hours=1)),
         AccessTokenRevocado(jti="vigente-jti", expires_at=ahora + timedelta(hours=1)),

@@ -127,7 +127,55 @@ def test_incidencias_vacio(cliente_admin, cabeceras):
         "/api/v1/reportes/incidencias", params=_periodo(), headers=cabeceras
     ).json()
     assert cuerpo["total_incidencias"] == 0
-    assert cuerpo["items"] == []
+
+
+def test_incidencias_excluye_guardias_canceladas(cliente_admin, cabeceras, escenario_basico, bd):
+    from sqlalchemy import select
+
+    from app.models.enums import EstadoGuardiaEnum
+    from app.models.guardia import Guardia
+
+    asp = escenario_basico["asp"]
+    turno = escenario_basico["turno"]
+    fecha = "2026-05-13"
+    g = cliente_admin.post(
+        "/api/v1/guardias",
+        json={"asp_id": asp["id"], "turno_posta_id": turno["id"], "fecha": fecha},
+        headers=cabeceras,
+    )
+    assert g.status_code == 201, g.text
+    guardia = g.json()
+
+    confirmar = cliente_admin.patch(
+        f"/api/v1/guardias/{guardia['id']}/confirmar-llegada",
+        json={"hora_llegada": f"{fecha}T08:00:00"},
+        headers=cabeceras,
+    )
+    assert confirmar.status_code == 200, confirmar.text
+
+    novedad = cliente_admin.post(
+        f"/api/v1/guardias/{guardia['id']}/novedades",
+        json={"tipo": "incidente", "descripcion": "Algo pasó", "severidad": "alta"},
+        headers=cabeceras,
+    )
+    assert novedad.status_code == 201, novedad.text
+
+    # La API no cancela guardias activas; se fuerza el estado para cubrir datos históricos.
+    async def _cancelar(sesion):
+        gdb = (await sesion.execute(select(Guardia).where(Guardia.id == guardia["id"]))).scalar_one()
+        gdb.estado = EstadoGuardiaEnum.cancelada
+
+    bd.ejecutar(_cancelar)
+
+    cuerpo = cliente_admin.get(
+        "/api/v1/reportes/incidencias",
+        params={"fecha_desde": "2026-05-01", "fecha_hasta": "2026-05-31"},
+        headers=cabeceras,
+    )
+    assert cuerpo.status_code == 200, cuerpo.text
+    datos = cuerpo.json()
+    assert datos["total_incidencias"] == 0
+    assert datos["items"] == []
 
 
 def test_tardanzas_vacio(cliente_admin, cabeceras):

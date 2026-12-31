@@ -380,9 +380,7 @@ async def marcar_ausente(
             detail=f"No se puede marcar ausente una guardia en estado {guardia.estado.value}",
         )
 
-    guardia.motivo_ausencia = (
-        datos.motivo_ausencia.strip() if datos.motivo_ausencia else None
-    )
+    guardia.motivo_ausencia = (datos.motivo_ausencia or "").strip() or None
     if datos.observaciones and datos.observaciones.strip():
         guardia.observaciones = datos.observaciones.strip()
     guardia.estado = EstadoGuardiaEnum.ausente

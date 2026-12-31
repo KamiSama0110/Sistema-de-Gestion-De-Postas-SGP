@@ -1,3 +1,7 @@
+html {
+  font-size: 120%;
+}
+
 html,
 body {
   margin: 0;
@@ -47,8 +51,8 @@ body {
 
 /* Skip-to-content (accessibility) */
 .sgp-skip-link {
-  position: absolute;
-  top: -40px;
+  position: fixed;
+  top: 0;
   left: 0;
   background: #1565C0;
   color: white;
@@ -57,11 +61,13 @@ body {
   font-weight: 600;
   text-decoration: none;
   border-radius: 0 0 8px 0;
-  transition: top 0.2s;
+  transform: translateY(-150%);
+  transition: transform 0.2s;
 }
 
-.sgp-skip-link:focus {
-  top: 0;
+.sgp-skip-link:focus,
+.sgp-skip-link:focus-visible {
+  transform: translateY(0);
 }
 
 /* Skeleton mobile card — imita el layout de card list */

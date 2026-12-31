@@ -62,7 +62,7 @@
           v-else-if="!planId"
           type="info"
           variant="tonal"
-          density="comfortable"
+          density="default"
           icon="mdi-calendar-remove-outline"
         >
           No hay un plan aprobado para {{ mesLabel(mes) }} {{ anio }}.
@@ -242,10 +242,6 @@ function estadoLabel(estado) {
   return estadosInfo[estado]?.label || estado
 }
 
-function estadoIcon(estado) {
-  return estadosInfo[estado]?.icon || 'mdi-help'
-}
-
 function toDate(value) {
   if (!value) return null
   if (value instanceof Date) return value
@@ -284,7 +280,7 @@ function textoFaltante(fecha) {
 }
 
 function puedeRegistrar(g) {
-  return puedeRegistrarIncidencia(g, auth.esAdmin.value)
+  return puedeRegistrarIncidencia(g, auth.esAdmin)
 }
 
 function fueraDeFecha(g) {

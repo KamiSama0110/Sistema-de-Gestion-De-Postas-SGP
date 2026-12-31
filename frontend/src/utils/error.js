@@ -1,4 +1,4 @@
-export function normalizeApiError(error, fallback = 'Ocurrio un error') {
+export function normalizeApiError(error, fallback = 'Ocurrió un error') {
   const detail = error?.response?.data?.detail
 
   if (typeof detail === 'string' && detail.trim()) {
@@ -24,7 +24,22 @@ export function normalizeApiError(error, fallback = 'Ocurrio un error') {
     }
   }
 
-  if (typeof error?.message === 'string' && error.message.trim()) {
+  // Mensajes propios de axios/navegador (en inglés): se traducen.
+  if (error?.code === 'ECONNABORTED' || error?.code === 'ETIMEDOUT') {
+    return 'El servidor tardó demasiado en responder. Intente de nuevo'
+  }
+  if (error?.code === 'ERR_NETWORK' || (error?.request && !error?.response)) {
+    return 'No se pudo conectar con el servidor. Revise su conexión'
+  }
+  if (error?.code === 'ERR_CANCELED') {
+    return 'La solicitud fue cancelada'
+  }
+  const status = error?.response?.status
+  if (status === 429) return 'Demasiados intentos. Espere un momento e intente de nuevo'
+  if (status >= 500) return 'Error interno del servidor. Intente más tarde'
+
+  // Errores propios del código (new Error('...')) ya escritos en español.
+  if (!error?.isAxiosError && typeof error?.message === 'string' && error.message.trim()) {
     return error.message
   }
 

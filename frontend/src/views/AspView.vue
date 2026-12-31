@@ -1,6 +1,9 @@
 <template>
   <div class="asp-page mx-auto">
-    <div class="d-flex align-center justify-end mb-6">
+    <div class="d-flex align-center justify-end ga-2 mb-6">
+      <v-btn variant="tonal" prepend-icon="mdi-microsoft-excel" @click="dialogImportar = true">
+        Importar
+      </v-btn>
       <v-btn color="primary" prepend-icon="mdi-plus" @click="abrirCrear">
         Nuevo ASP
       </v-btn>
@@ -140,7 +143,7 @@
         </div>
 
         <!-- Desktop: table -->
-        <v-table v-else-if="!cargando && asps.length > 0" key="table" density="comfortable">
+        <v-table v-else-if="!cargando && asps.length > 0" key="table" density="default">
           <thead>
             <tr>
               <th class="text-body-1 font-weight-bold text-medium-emphasis">CI</th>
@@ -317,7 +320,7 @@
                   label="CI *"
                   placeholder="00000000000"
                   variant="outlined"
-                  density="comfortable"
+                  density="default"
                   :error-messages="errores.ci"
                   maxlength="11"
                   counter="11"
@@ -336,7 +339,7 @@
                   item-title="label"
                   item-value="value"
                   variant="outlined"
-                  density="comfortable"
+                  density="default"
                   :error-messages="errores.sexo"
                   class="mb-1"
                 />
@@ -348,7 +351,7 @@
                   v-model="form.nombre"
                   label="Nombre *"
                   variant="outlined"
-                  density="comfortable"
+                  density="default"
                   :error-messages="errores.nombre"
                   class="mb-1"
                 />
@@ -358,7 +361,7 @@
                   v-model="form.apellidos"
                   label="Apellidos *"
                   variant="outlined"
-                  density="comfortable"
+                  density="default"
                   :error-messages="errores.apellidos"
                   class="mb-1"
                 />
@@ -374,7 +377,7 @@
                       readonly
                       append-inner-icon="mdi-calendar"
                       variant="outlined"
-                      density="comfortable"
+                      density="default"
                       :error-messages="errores.fecha_nacimiento"
                       v-bind="menuProps"
                       class="mb-1"
@@ -392,7 +395,7 @@
                       readonly
                       append-inner-icon="mdi-calendar"
                       variant="outlined"
-                      density="comfortable"
+                      density="default"
                       :error-messages="errores.fecha_ingreso"
                       v-bind="menuProps"
                       class="mb-1"
@@ -411,7 +414,7 @@
                   item-title="nombre"
                   item-value="id"
                   variant="outlined"
-                  density="comfortable"
+                  density="default"
                   :error-messages="errores.cargo_id"
                   class="mb-1"
                 />
@@ -424,7 +427,7 @@
                   item-title="label"
                   item-value="value"
                   variant="outlined"
-                  density="comfortable"
+                  density="default"
                   :error-messages="errores.nivel_escolaridad"
                   class="mb-1"
                 />
@@ -437,7 +440,7 @@
                   label="Teléfono (opcional)"
                   placeholder="+53XXXXXXXX"
                   variant="outlined"
-                  density="comfortable"
+                  density="default"
                   :error-messages="errores.telefono"
                   class="mb-1"
                 />
@@ -447,7 +450,7 @@
                   v-model="form.direccion"
                   label="Dirección (opcional)"
                   variant="outlined"
-                  density="comfortable"
+                  density="default"
                   :error-messages="errores.direccion"
                   class="mb-1"
                 />
@@ -457,7 +460,7 @@
               v-model="form.observaciones"
               label="Observaciones (opcional)"
               variant="outlined"
-              density="comfortable"
+              density="default"
               :error-messages="errores.observaciones"
               rows="2"
               auto-grow
@@ -488,6 +491,8 @@
       </v-card>
     </v-dialog>
 
+    <ImportarDialog v-model="dialogImportar" tipo="asp" @importado="alImportar" />
+
     <!-- Dialog cambiar estado -->
     <v-dialog v-model="dialogEstado" :max-width="xs ? undefined : 420" :fullscreen="xs" persistent>
       <v-card rounded="lg">
@@ -508,7 +513,7 @@
             item-title="label"
             item-value="value"
             variant="outlined"
-            density="comfortable"
+            density="default"
             :error-messages="erroresEstado.estado"
             class="mb-2"
           />
@@ -516,7 +521,7 @@
             v-model="estadoForm.observacion"
             label="Observación (opcional)"
             variant="outlined"
-            density="comfortable"
+            density="default"
             rows="2"
             auto-grow
           />
@@ -554,7 +559,9 @@ import { cargoApi } from '../api/cargo'
 import { normalizeApiError } from '../utils/error'
 import { soloDigitos } from '../utils/formatters'
 import { useToast } from '../composables/useToast'
+import ImportarDialog from '../components/ImportarDialog.vue'
 import SkeletonList from '../components/SkeletonList.vue'
+import { debounce } from '@/utils/debounce'
 
 const toast = useToast()
 const { mobile, xs } = useDisplay()
@@ -612,6 +619,7 @@ const dialogFicha = ref(false)
 const fichaAsp = ref(null)
 
 const dialogEstado = ref(false)
+const dialogImportar = ref(false)
 const aspEstado = ref(null)
 const avisoGuardias = ref(null)
 const guardandoEstado = ref(false)
@@ -793,22 +801,23 @@ function bloquearPasteCI(e) {
   form.value.ci = soloDigitos(el.value.slice(0, inicio) + digitos + el.value.slice(fin), 11)
 }
 
-function debounce(fn, ms) {
-  let timer
-  return (...args) => {
-    clearTimeout(timer)
-    timer = setTimeout(() => fn(...args), ms)
-  }
-}
 
 const onBuscar = debounce(() => {
   pagina.value = 1
   cargarAsps()
 }, 300)
 
+function alImportar(resumen) {
+  if (resumen?.creados) {
+    toast.success(`Se importaron ${resumen.creados} ASP`)
+  }
+  cargarAsps()
+  cargarCargos()
+}
+
 async function cargarCargos() {
   try {
-    const res = await cargoApi.listar(true, 1, 100)
+    const res = await cargoApi.listar(true, 1, 100, null, 'asp')
     const items = res.data.items || []
     cargosList.value = items
     const map = {}

@@ -21,6 +21,24 @@ export default defineConfig([
     },
   },
 
+  {
+    name: 'app/tests',
+    files: ['**/__tests__/**/*.{js,mjs,jsx}', '**/*.{spec,test}.{js,mjs,jsx}'],
+    languageOptions: {
+      globals: {
+        ...globals.node,
+        vi: 'readonly',
+        describe: 'readonly',
+        it: 'readonly',
+        expect: 'readonly',
+        beforeEach: 'readonly',
+        afterEach: 'readonly',
+        beforeAll: 'readonly',
+        afterAll: 'readonly',
+      },
+    },
+  },
+
   js.configs.recommended,
   ...pluginVue.configs['flat/essential'],
 

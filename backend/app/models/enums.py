@@ -14,6 +14,14 @@ class EscolaridadEnum(str, enum.Enum):
     universitario = "universitario"
 
 
+class AmbitoCargoEnum(str, enum.Enum):
+    """Ámbito en el que se usa un cargo del catálogo compartido."""
+
+    asp = "asp"
+    cuadro = "cuadro"
+    ambos = "ambos"
+
+
 class EstadoASPEnum(str, enum.Enum):
     activo = "activo"
     suspendido = "suspendido"

@@ -1,4 +1,6 @@
 from datetime import date
+from typing import Optional
+
 from pydantic import BaseModel
 
 
@@ -10,18 +12,28 @@ class PeriodoRequest(BaseModel):
 class CoberturaPosta(BaseModel):
     posta_id: int
     posta_nombre: str
+    # Guardias no canceladas del periodo (cerradas + pendientes).
     planificadas: int
+    # Cerradas = finalizadas + ausentes. Es la base del porcentaje.
+    cerradas: int
     finalizadas: int
     ausentes: int
-    porcentaje_cobertura: float
+    # Planificadas o activas: aún sin cerrar, no entran en el porcentaje.
+    pendientes: int
+    porcentaje_cobertura: Optional[float] = None
 
 
 class ReporteCoberturaResponse(BaseModel):
     fecha_desde: date
     fecha_hasta: date
-    cobertura_general: float
+    # finalizadas / (finalizadas + ausentes). None si no hay guardias cerradas.
+    cobertura_general: Optional[float] = None
     total_planificadas: int
+    total_cerradas: int
     total_finalizadas: int
+    total_ausentes: int
+    total_pendientes: int
+    # Guardias cerradas sin cubrir (= ausentes).
     total_sin_cubrir: int
     por_posta: list[CoberturaPosta]
 
@@ -38,8 +50,12 @@ class ReporteAusentismoResponse(BaseModel):
     fecha_desde: date
     fecha_hasta: date
     total_planificadas: int
+    total_cerradas: int
+    total_pendientes: int
     total_ausencias: int
-    porcentaje_ausentismo: float
+    total_injustificadas: int
+    # ausentes / (finalizadas + ausentes). None si no hay guardias cerradas.
+    porcentaje_ausentismo: Optional[float] = None
     guardias_sin_cubrir: int
     por_asp: list[AusentismoASP]
 

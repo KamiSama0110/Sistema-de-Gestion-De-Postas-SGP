@@ -59,26 +59,26 @@ const vuetify = createVuetify({
     },
     VTextField: {
       variant: 'outlined',
-      density: 'comfortable',
+      density: 'default',
       color: 'primary',
     },
     VTextarea: {
       variant: 'outlined',
-      density: 'comfortable',
+      density: 'default',
       color: 'primary',
     },
     VSelect: {
       variant: 'outlined',
-      density: 'comfortable',
+      density: 'default',
       color: 'primary',
     },
     VAutocomplete: {
       variant: 'outlined',
-      density: 'comfortable',
+      density: 'default',
       color: 'primary',
     },
     VDialog: {
-      maxWidth: 640,
+      maxWidth: 720,
       locationStrategy: 'connected',
     },
     VDataTable: {

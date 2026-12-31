@@ -27,7 +27,7 @@
           :elevation="0"
           :to="auth.isAuthenticated() ? { name: 'dashboard' } : { name: 'login' }"
         >
-          {{ auth.isAuthenticated() ? 'Ir al dashboard' : 'Ir al login' }}
+          {{ auth.isAuthenticated() ? 'Ir al panel principal' : 'Ir a iniciar sesión' }}
         </v-btn>
         <v-btn
           variant="outlined"

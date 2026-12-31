@@ -35,11 +35,15 @@ async def listar_guardias(
     hasta: Optional[date] = None,
     buscar: Optional[str] = Query(None, max_length=100),
     guardia_id: IdQuery = None,
+    sin_cerrar: bool = Query(
+        False,
+        description="Solo guardias planificadas o activas de planes aprobados cuya franja terminó hace más de 24 h",
+    ),
     db: AsyncSession = Depends(get_db),
     _: Usuario = Depends(require_admin),
 ):
     return await guardia_cuadro_service.listar_guardias(
-        db, page, size, plan_id, cuadro_id, estado, desde, hasta, buscar, guardia_id
+        db, page, size, plan_id, cuadro_id, estado, desde, hasta, buscar, guardia_id, sin_cerrar
     )
 
 

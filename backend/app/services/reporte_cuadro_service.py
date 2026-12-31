@@ -16,6 +16,7 @@ from app.models.incidencia_cuadro import IncidenciaCuadro
 from app.models.plan_guardia_cuadro import GuardiaCuadro, PlanGuardiaCuadro
 from app.schemas.reporte_cuadro import (
     CuadroReporteItem,
+    GuardiaFueraDeSlot,
     FeriadoItem,
     IncumplimientoItem,
     ReporteCumplimientoResponse,
@@ -79,6 +80,56 @@ async def _slots_y_feriados(db: AsyncSession, anio: int, mes: int):
     return slots, feriados_db
 
 
+def _clasificar_guardias(slots, guardias, incluir_fuera=False):
+    """Clasifica las guardias del plan contra los slots aplicables del mes.
+
+    Solo cuentan como cobertura los pares (fecha, franja_id) que son un slot válido:
+    franja activa, día aplicable y no feriado. Las guardias históricas fuera de ese
+    cronograma se devuelven aparte para que no inflen los porcentajes ni el "sin cubrir".
+    """
+    ids_slots = {(fecha, franja.id) for fecha, franja in slots}
+    en_slot: list[GuardiaCuadro] = []
+    fuera: list[GuardiaCuadro] = []
+    for guardia in guardias:
+        if (guardia.fecha, guardia.franja_id) in ids_slots:
+            en_slot.append(guardia)
+        else:
+            fuera.append(guardia)
+
+    por_slot = {(g.fecha, g.franja_id): g for g in en_slot}
+    cubiertos = 0
+    sin_cubrir: list[SlotSinCubrir] = []
+    for fecha, franja in slots:
+        guardia = por_slot.get((fecha, franja.id))
+        if guardia and guardia.estado != EstadoGuardiaCuadroEnum.cancelada:
+            cubiertos += 1
+        else:
+            sin_cubrir.append(
+                SlotSinCubrir(
+                    fecha=fecha,
+                    franja_id=franja.id,
+                    franja_nombre=franja.nombre,
+                    cancelada=bool(guardia),
+                )
+            )
+
+    detalles_fuera: list[GuardiaFueraDeSlot] = []
+    if incluir_fuera:
+        detalles_fuera = [
+            GuardiaFueraDeSlot(
+                guardia_id=g.id,
+                fecha=g.fecha,
+                franja_id=g.franja_id,
+                franja_nombre=g.franja_nombre,
+                cuadro_nombre=g.cuadro_nombre,
+                estado=g.estado.value,
+            )
+            for g in fuera
+        ]
+
+    return en_slot, cubiertos, sin_cubrir, detalles_fuera
+
+
 async def reporte_cumplimiento(
     db: AsyncSession, anio: int, mes: int
 ) -> ReporteCumplimientoResponse:
@@ -90,18 +141,30 @@ async def reporte_cumplimiento(
         )
 
     guardias = (
-        (await db.execute(select(GuardiaCuadro).where(GuardiaCuadro.plan_id == plan.id)))
+        (
+            await db.execute(
+                select(GuardiaCuadro)
+                .where(GuardiaCuadro.plan_id == plan.id)
+                .options(
+                    selectinload(GuardiaCuadro.cuadro),
+                    selectinload(GuardiaCuadro.franja),
+                )
+            )
+        )
         .scalars()
         .all()
     )
 
     slots, _ = await _slots_y_feriados(db, anio, mes)
     slots_totales = len(slots)
+    en_slot, cubiertos, sin_cubrir, fuera_de_slot = _clasificar_guardias(
+        slots, guardias, incluir_fuera=True
+    )
 
     conteos = {estado: 0 for estado in EstadoGuardiaCuadroEnum}
     justificadas = 0
     injustificadas = 0
-    for g in guardias:
+    for g in en_slot:
         conteos[g.estado] += 1
         if g.estado == EstadoGuardiaCuadroEnum.incumplida:
             if g.justificada:
@@ -110,7 +173,6 @@ async def reporte_cumplimiento(
                 injustificadas += 1
 
     canceladas = conteos[EstadoGuardiaCuadroEnum.cancelada]
-    cubiertos = len(guardias) - canceladas
     finalizadas = conteos[EstadoGuardiaCuadroEnum.finalizada]
     incumplidas = conteos[EstadoGuardiaCuadroEnum.incumplida]
 
@@ -119,7 +181,7 @@ async def reporte_cumplimiento(
         round(finalizadas / denominador * 100, 2) if denominador else None
     )
     porcentaje_cobertura = (
-        round(cubiertos / slots_totales * 100, 2) if slots_totales else 0.0
+        round(min(100.0, cubiertos / slots_totales * 100), 2) if slots_totales else 0.0
     )
 
     return ReporteCumplimientoResponse(
@@ -128,7 +190,7 @@ async def reporte_cumplimiento(
         plan_id=plan.id,
         slots_totales=slots_totales,
         cubiertos=cubiertos,
-        sin_cubrir=slots_totales - cubiertos,
+        sin_cubrir=len(sin_cubrir),
         planificadas=conteos[EstadoGuardiaCuadroEnum.planificada],
         activas=conteos[EstadoGuardiaCuadroEnum.activa],
         finalizadas=finalizadas,
@@ -138,6 +200,7 @@ async def reporte_cumplimiento(
         canceladas=canceladas,
         porcentaje_cumplimiento=porcentaje_cumplimiento,
         porcentaje_cobertura=porcentaje_cobertura,
+        fuera_de_slot=fuera_de_slot,
     )
 
 
@@ -272,29 +335,7 @@ async def reporte_dias_sin_cubrir(
         .scalars()
         .all()
     )
-    guardias_por_slot = {(g.fecha, g.franja_id): g for g in guardias}
-
-    dias = []
-    for fecha, franja in slots:
-        guardia = guardias_por_slot.get((fecha, franja.id))
-        if guardia is None:
-            dias.append(
-                SlotSinCubrir(
-                    fecha=fecha,
-                    franja_id=franja.id,
-                    franja_nombre=franja.nombre,
-                    cancelada=False,
-                )
-            )
-        elif guardia.estado == EstadoGuardiaCuadroEnum.cancelada:
-            dias.append(
-                SlotSinCubrir(
-                    fecha=fecha,
-                    franja_id=franja.id,
-                    franja_nombre=franja.nombre,
-                    cancelada=True,
-                )
-            )
+    _, _, dias, _ = _clasificar_guardias(slots, guardias)
 
     return ReporteDiasSinCubrirResponse(
         anio=anio,

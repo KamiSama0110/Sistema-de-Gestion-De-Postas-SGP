@@ -45,7 +45,7 @@
                 label="Tipo *"
                 :items="TIPOS_INCIDENCIA"
                 variant="outlined"
-                density="comfortable"
+                density="default"
                 :error-messages="errores.tipo"
                 class="mb-1"
               />
@@ -56,7 +56,7 @@
                 label="Severidad *"
                 :items="SEVERIDADES"
                 variant="outlined"
-                density="comfortable"
+                density="default"
                 :error-messages="errores.severidad"
                 class="mb-1"
               />
@@ -67,7 +67,7 @@
             v-model="form.descripcion"
             label="Descripción *"
             variant="outlined"
-            density="comfortable"
+            density="default"
             rows="3"
             auto-grow
             maxlength="1000"
@@ -87,7 +87,7 @@
                 label="Posta (opcional)"
                 :items="postaItems"
                 variant="outlined"
-                density="comfortable"
+                density="default"
                 clearable
                 :disabled="esEdicion"
                 :error-messages="errores.posta_id"
@@ -100,7 +100,7 @@
                 label="Custodio (opcional)"
                 :items="aspItems"
                 variant="outlined"
-                density="comfortable"
+                density="default"
                 clearable
                 :disabled="esEdicion"
                 :error-messages="errores.asp_id"
@@ -113,7 +113,7 @@
             v-model="form.area"
             label="Área (opcional)"
             variant="outlined"
-            density="comfortable"
+            density="default"
             maxlength="120"
             :disabled="esEdicion"
             :error-messages="errores.area"
@@ -124,7 +124,7 @@
             v-model="form.acciones_tomadas"
             label="Acciones tomadas (opcional)"
             variant="outlined"
-            density="comfortable"
+            density="default"
             rows="2"
             auto-grow
             :error-messages="errores.acciones_tomadas"
@@ -135,7 +135,7 @@
             v-model="form.requiere_seguimiento"
             color="primary"
             label="Requiere seguimiento"
-            density="comfortable"
+            density="default"
             hide-details
             class="mb-1"
           />

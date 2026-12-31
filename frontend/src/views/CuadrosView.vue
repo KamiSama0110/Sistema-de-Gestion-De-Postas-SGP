@@ -1,6 +1,9 @@
 <template>
   <div class="cuadros-page mx-auto">
-    <div class="d-flex align-center justify-end mb-6">
+    <div class="d-flex align-center justify-end ga-2 mb-6">
+      <v-btn variant="tonal" prepend-icon="mdi-microsoft-excel" @click="dialogImportar = true">
+        Importar
+      </v-btn>
       <v-btn color="primary" prepend-icon="mdi-plus" @click="abrirCrear">
         Nuevo Cuadro
       </v-btn>
@@ -178,7 +181,7 @@
           </div>
 
           <!-- Desktop: table -->
-          <v-table v-else-if="!cargando && cuadros.length > 0" key="table" density="comfortable">
+          <v-table v-else-if="!cargando && cuadros.length > 0" key="table" density="default">
             <thead>
               <tr>
                 <th class="text-body-1 font-weight-bold text-medium-emphasis">Nombre</th>
@@ -290,7 +293,7 @@
                   v-model="form.nombre"
                   label="Nombre *"
                   variant="outlined"
-                  density="comfortable"
+                  density="default"
                   :error-messages="errores.nombre"
                   maxlength="100"
                   class="mb-1"
@@ -301,7 +304,7 @@
                   v-model="form.apellidos"
                   label="Apellidos *"
                   variant="outlined"
-                  density="comfortable"
+                  density="default"
                   :error-messages="errores.apellidos"
                   maxlength="150"
                   class="mb-1"
@@ -315,7 +318,7 @@
                   label="CI *"
                   placeholder="00000000000"
                   variant="outlined"
-                  density="comfortable"
+                  density="default"
                   :error-messages="errores.ci"
                   maxlength="11"
                   counter="11"
@@ -334,7 +337,7 @@
                   item-title="label"
                   item-value="value"
                   variant="outlined"
-                  density="comfortable"
+                  density="default"
                   :error-messages="errores.sexo"
                   class="mb-1"
                 />
@@ -342,13 +345,15 @@
             </v-row>
             <v-row dense>
               <v-col cols="12" sm="6">
-                <v-text-field
-                  v-model="form.cargo"
+                <v-select
+                  v-model="form.cargo_id"
                   label="Cargo *"
+                  :items="cargosList"
+                  item-title="nombre"
+                  item-value="id"
                   variant="outlined"
-                  density="comfortable"
-                  :error-messages="errores.cargo"
-                  maxlength="100"
+                  density="default"
+                  :error-messages="errores.cargo_id"
                   class="mb-1"
                 />
               </v-col>
@@ -357,7 +362,7 @@
                   v-model="form.area"
                   label="Área *"
                   variant="outlined"
-                  density="comfortable"
+                  density="default"
                   :error-messages="errores.area"
                   maxlength="100"
                   class="mb-1"
@@ -369,7 +374,7 @@
               label="Teléfono (opcional)"
               placeholder="+53XXXXXXXX"
               variant="outlined"
-              density="comfortable"
+              density="default"
               :error-messages="errores.telefono"
               class="mb-1"
             />
@@ -377,7 +382,7 @@
               v-model="form.sin_guardia_vie_dom"
               color="primary"
               label="No se le asigna guardia de viernes a domingo"
-              density="comfortable"
+              density="default"
               hide-details
               class="mb-1"
             />
@@ -385,7 +390,7 @@
               v-model="form.observaciones"
               label="Observaciones (opcional)"
               variant="outlined"
-              density="comfortable"
+              density="default"
               :error-messages="errores.observaciones"
               rows="2"
               auto-grow
@@ -416,6 +421,8 @@
       </v-card>
     </v-dialog>
 
+    <ImportarDialog v-model="dialogImportar" tipo="cuadros" @importado="alImportar" />
+
     <!-- Dialog cuenta de acceso -->
     <v-dialog v-model="dialogCuenta" :max-width="xs ? undefined : 460" :fullscreen="xs" persistent>
       <v-card rounded="lg">
@@ -441,7 +448,7 @@
                 label="Nueva contraseña"
                 :type="mostrarPassword ? 'text' : 'password'"
                 variant="outlined"
-                density="comfortable"
+                density="default"
                 :error-messages="erroresCuenta.password_nueva"
                 hint="Mínimo 8 caracteres"
                 persistent-hint
@@ -454,7 +461,7 @@
                     :aria-label="mostrarPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'"
                     variant="text"
                     size="small"
-                    density="comfortable"
+                    density="default"
                     @click="mostrarPassword = !mostrarPassword"
                   />
                 </template>
@@ -471,7 +478,7 @@
                 v-model="cuentaForm.username"
                 label="Usuario"
                 variant="outlined"
-                density="comfortable"
+                density="default"
                 :error-messages="erroresCuenta.username"
                 hint="Mínimo 3 caracteres"
                 persistent-hint
@@ -484,7 +491,7 @@
                 label="Contraseña"
                 :type="mostrarPassword ? 'text' : 'password'"
                 variant="outlined"
-                density="comfortable"
+                density="default"
                 :error-messages="erroresCuenta.password"
                 hint="Mínimo 8 caracteres"
                 persistent-hint
@@ -497,7 +504,7 @@
                     :aria-label="mostrarPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'"
                     variant="text"
                     size="small"
-                    density="comfortable"
+                    density="default"
                     @click="mostrarPassword = !mostrarPassword"
                   />
                 </template>
@@ -538,15 +545,19 @@
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useDisplay } from 'vuetify'
 import { cuadroApi } from '../api/cuadro'
+import { cargoApi } from '../api/cargo'
 import { extractFieldErrors, normalizeApiError } from '../utils/error'
 import { soloDigitos } from '../utils/formatters'
 import { useToast } from '../composables/useToast'
+import ImportarDialog from '../components/ImportarDialog.vue'
 import SkeletonList from '../components/SkeletonList.vue'
+import { debounce } from '@/utils/debounce'
 
 const toast = useToast()
 const { mobile, xs } = useDisplay()
 
 const cuadros = ref([])
+const cargosList = ref([])
 const cargando = ref(true)
 const total = ref(0)
 const pagina = ref(1)
@@ -580,6 +591,7 @@ const avisoDesasignadas = ref(null)
 const avisoBloqueo = ref(null)
 
 const dialogCuenta = ref(false)
+const dialogImportar = ref(false)
 const cuentaCuadro = ref(null)
 const cuenta = ref(null)
 const cargandoCuenta = ref(false)
@@ -596,7 +608,7 @@ const formValido = computed(() => {
     f.nombre.trim().length > 0
     && f.apellidos.trim().length > 0
     && /^\d{11}$/.test(f.ci.trim())
-    && f.cargo.trim().length > 0
+    && !!f.cargo_id
     && f.area.trim().length > 0
     && !!f.sexo
   )
@@ -612,7 +624,7 @@ function emptyForm() {
     nombre: '',
     apellidos: '',
     ci: '',
-    cargo: '',
+    cargo_id: null,
     area: '',
     telefono: '',
     sexo: null,
@@ -621,18 +633,28 @@ function emptyForm() {
   }
 }
 
-function debounce(fn, ms) {
-  let timer
-  return (...args) => {
-    clearTimeout(timer)
-    timer = setTimeout(() => fn(...args), ms)
-  }
-}
 
 const onBuscar = debounce(() => {
   pagina.value = 1
   cargarCuadros()
 }, 300)
+
+function alImportar(resumen) {
+  if (resumen?.creados) {
+    toast.success(`Se importaron ${resumen.creados} cuadros`)
+  }
+  cargarCuadros()
+  cargarCargos()
+}
+
+async function cargarCargos() {
+  try {
+    const res = await cargoApi.listar(true, 1, 100, null, 'cuadro')
+    cargosList.value = res.data.items || []
+  } catch (e) {
+    toast.error(normalizeApiError(e, 'Error al cargar los cargos'))
+  }
+}
 
 async function cargarCuadros() {
   const primeraCarga = cuadros.value.length === 0
@@ -676,7 +698,7 @@ function abrirEditar(cuadro) {
     nombre: cuadro.nombre,
     apellidos: cuadro.apellidos,
     ci: cuadro.ci || '',
-    cargo: cuadro.cargo,
+    cargo_id: cuadro.cargo_id ?? cargosList.value.find((c) => c.nombre === cuadro.cargo)?.id ?? null,
     area: cuadro.area,
     telefono: cuadro.telefono || '',
     sexo: cuadro.sexo,
@@ -725,7 +747,7 @@ function validar() {
     if (f.sexo === 'masculino' && septimo % 2 !== 0) e.ci = 'El séptimo dígito del CI debe ser par para masculino'
     if (f.sexo === 'femenino' && septimo % 2 === 0) e.ci = 'El séptimo dígito del CI debe ser impar para femenino'
   }
-  if (!f.cargo.trim()) e.cargo = 'El cargo es requerido'
+  if (!f.cargo_id) e.cargo_id = 'El cargo es requerido'
   if (!f.area.trim()) e.area = 'El área es requerida'
   if (!f.sexo) e.sexo = 'El sexo es requerido'
   errores.value = e
@@ -740,7 +762,7 @@ async function guardar() {
       nombre: form.value.nombre.trim(),
       apellidos: form.value.apellidos.trim(),
       ci: form.value.ci.trim(),
-      cargo: form.value.cargo.trim(),
+      cargo_id: form.value.cargo_id,
       area: form.value.area.trim(),
       sexo: form.value.sexo,
       sin_guardia_vie_dom: form.value.sin_guardia_vie_dom,
@@ -933,7 +955,10 @@ watch(filtroActivo, () => { pagina.value = 1; cargarCuadros() })
 watch(filtroVieDom, () => { pagina.value = 1; cargarCuadros() })
 watch(mobile, () => { pagina.value = 1; cargarCuadros() })
 
-onMounted(cargarCuadros)
+onMounted(() => {
+  cargarCuadros()
+  cargarCargos()
+})
 </script>
 
 <style scoped>

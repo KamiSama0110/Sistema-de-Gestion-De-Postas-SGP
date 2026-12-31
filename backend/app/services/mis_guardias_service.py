@@ -6,6 +6,7 @@ from sqlalchemy.orm import selectinload
 from app.models.enums import EstadoGuardiaCuadroEnum, EstadoPlanGuardiaEnum
 from app.models.plan_guardia_cuadro import GuardiaCuadro, PlanGuardiaCuadro
 from app.services.guardia_cuadro_service import get_guardia_by_id
+from app.utils.pagination import contar, paginar
 
 _RELACIONES = (
     selectinload(GuardiaCuadro.plan),
@@ -55,11 +56,9 @@ async def listar_mis_guardias(
     if estado is not None:
         query = query.where(GuardiaCuadro.estado == estado)
 
-    count_query = select(func.count()).select_from(query.subquery())
-    total = (await db.execute(count_query)).scalar() or 0
 
-    query = query.order_by(GuardiaCuadro.fecha, GuardiaCuadro.id)
-    query = query.offset((page - 1) * size).limit(size)
+    total = await contar(db, query)
+    query = paginar(query.order_by(GuardiaCuadro.fecha, GuardiaCuadro.id), page=page, size=size)
     items = (await db.execute(query)).scalars().all()
 
     return {"total": total, "page": page, "size": size, "items": items}

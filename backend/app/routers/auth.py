@@ -1,32 +1,41 @@
+from datetime import datetime, timezone
+
 from fastapi import APIRouter, Depends, HTTPException, Request, status
-from app.core.security import get_token, revoke_token, decode_access_token, set_current_user, get_current_user
 from sqlalchemy.ext.asyncio import AsyncSession
+
 from app.core.database import get_db
-from app.core.security import create_access_token
+from app.core.limiter import limiter
+from app.core.security import (
+    create_access_token,
+    decode_access_token,
+    get_current_user,
+    get_token,
+    set_current_user,
+)
+from app.models.usuario import Usuario
 from app.schemas.auth import (
-    LoginRequest,
-    TokenResponse,
     CambiarPasswordRequest,
+    LoginRequest,
+    LogoutRequest,
     MensajeResponse,
     RefreshRequest,
-    LogoutRequest,
+    TokenResponse,
 )
+from app.services.auditoria_service import registrar_evento_auth
 from app.services.auth_service import (
-    autenticar_usuario,
     actualizar_ultimo_acceso,
+    autenticar_usuario,
     cambiar_password,
     get_usuario_by_id,
 )
 from app.services.token_service import (
     crear_refresh_token,
+    limpiar_access_tokens_expirados,
     obtener_usuario_id_por_token,
-    rotar_refresh_token,
+    revocar_access_token,
     revocar_refresh_token,
-    revocar_todos_refresh_tokens,
+    rotar_refresh_token,
 )
-from app.services.auditoria_service import registrar_evento_auth
-from app.models.usuario import Usuario
-from app.core.limiter import limiter
 
 router = APIRouter(prefix="/auth", tags=["Autenticación"])
 
@@ -48,7 +57,9 @@ async def login(
     await registrar_evento_auth(db, "login")
     await actualizar_ultimo_acceso(db, usuario)
     refresh_token = await crear_refresh_token(db, usuario.id)
-    access_token = create_access_token(data={"sub": usuario.username})
+    access_token = create_access_token(
+        data={"sub": usuario.username, "ver": usuario.sesion_version}
+    )
     return TokenResponse(access_token=access_token, refresh_token=refresh_token)
 
 
@@ -63,10 +74,10 @@ async def refresh(
     if usuario_id is None:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Token de refresco inválido o expirado",
+            detail="La sesión expiró. Inicie sesión de nuevo",
         )
     usuario = await get_usuario_by_id(db, usuario_id)
-    if not usuario or not usuario.activo:
+    if not usuario or not usuario.puede_autenticarse():
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Usuario no encontrado o inactivo",
@@ -75,7 +86,9 @@ async def refresh(
     set_current_user(usuario.username)
     await registrar_evento_auth(db, "refresh_token")
     await db.commit()
-    access_token = create_access_token(data={"sub": usuario.username})
+    access_token = create_access_token(
+        data={"sub": usuario.username, "ver": usuario.sesion_version}
+    )
     return TokenResponse(access_token=access_token, refresh_token=nuevo_refresh)
 
 
@@ -88,9 +101,24 @@ async def logout(
 ):
     payload = decode_access_token(token)
     if payload:
-        revoke_token(payload.get("jti", ""))
+        jti = payload.get("jti", "")
+        exp = payload.get("exp")
+        expires_at = (
+            datetime.fromtimestamp(exp, tz=timezone.utc).replace(tzinfo=None)
+            if exp is not None
+            else datetime.now(timezone.utc).replace(tzinfo=None)
+        )
+        await revocar_access_token(db, jti, expires_at)
     if datos and datos.refresh_token:
-        await revocar_refresh_token(db, datos.refresh_token)
+        estado = await revocar_refresh_token(
+            db, datos.refresh_token, usuario_id=usuario.id
+        )
+        if estado == "forbidden":
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="No puede cerrar una sesión que no le pertenece",
+            )
+    await limpiar_access_tokens_expirados(db)
     await registrar_evento_auth(db, "logout")
     await db.commit()
     return MensajeResponse(mensaje="Sesión cerrada correctamente")
@@ -103,7 +131,6 @@ async def cambiar_contrasena(
     db: AsyncSession = Depends(get_db),
 ):
     await cambiar_password(db, usuario, datos.password_actual, datos.password_nueva)
-    await revocar_todos_refresh_tokens(db, usuario.id)
     await registrar_evento_auth(db, "cambiar_password")
     await db.commit()
     return MensajeResponse(mensaje="Contraseña actualizada correctamente")
@@ -128,6 +155,8 @@ async def get_me(
             "nombre": usuario.cuadro.nombre,
             "apellidos": usuario.cuadro.apellidos,
             "sexo": usuario.cuadro.sexo.value,
+            "cargo_id": usuario.cuadro.cargo_id,
+            # Se mantiene el texto por compatibilidad con clientes actuales.
             "cargo": usuario.cuadro.cargo,
             "area": usuario.cuadro.area,
         }

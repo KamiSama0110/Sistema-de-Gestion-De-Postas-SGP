@@ -15,11 +15,17 @@ logger = logging.getLogger(__name__)
 
 current_user_var: ContextVar[str] = ContextVar("current_user", default="admin")
 
+# Origen del cambio: la importación desde Excel marca sus altas como "importar"
+# para poder distinguirlas en la auditoría.
+origen_var: ContextVar[str] = ContextVar("origen_cambio", default="manual")
+
 _tablas_excluidas: set[str] = {"novedad", "refresh_token"}
 
 _columnas_sensibles: set[str] = {"hashed_password", "token_hash"}
 
-_objetos_nuevos_pendientes: list[Any] = []
+
+def _pendientes(session) -> list[Any]:
+    return session.info.setdefault("auditoria_objetos_nuevos_pendientes", [])
 
 
 def _serializar_valor(valor: Any) -> Any:
@@ -50,12 +56,13 @@ def _serializar_objeto(obj: Any) -> str:
 @event.listens_for(Session, "before_flush")
 def _before_flush(session, flush_context, instances):
     user = current_user_var.get()
+    pendientes = _pendientes(session)
 
     for obj in list(session.new):
         tabla = inspect(obj).mapper.local_table.name
         if tabla in _tablas_excluidas or tabla == "audit_log":
             continue
-        _objetos_nuevos_pendientes.append(obj)
+        pendientes.append(obj)
 
     for obj in session.dirty:
         tabla = inspect(obj).mapper.local_table.name
@@ -108,12 +115,14 @@ def _before_flush(session, flush_context, instances):
 
 @event.listens_for(Session, "after_flush_postexec")
 def _after_flush(session, flush_context):
-    if not _objetos_nuevos_pendientes:
+    pendientes = _pendientes(session)
+    if not pendientes:
         return
 
     user = current_user_var.get()
+    accion = "importar" if origen_var.get() == "importar" else "crear"
 
-    for obj in _objetos_nuevos_pendientes:
+    for obj in pendientes:
         tabla = inspect(obj).mapper.local_table.name
         if tabla in _tablas_excluidas or tabla == "audit_log":
             continue
@@ -126,13 +135,18 @@ def _after_flush(session, flush_context):
                 usuario=user,
                 entidad=inspect(obj).mapper.class_.__name__,
                 entidad_id=pk,
-                accion="crear",
+                accion=accion,
                 datos_anteriores=None,
                 datos_nuevos=_serializar_objeto(obj),
             )
         )
 
-    _objetos_nuevos_pendientes.clear()
+    pendientes.clear()
+
+
+@event.listens_for(Session, "after_rollback")
+def _after_rollback(session):
+    _pendientes(session).clear()
 
 
 async def registrar_evento_auth(

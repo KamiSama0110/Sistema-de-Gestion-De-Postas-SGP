@@ -8,24 +8,14 @@ import jwt
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import select
-from sqlalchemy.orm import selectinload
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 
 from app.core.config import settings
 from app.core.database import get_db
 from app.models.usuario import Usuario
 
 bearer_scheme = HTTPBearer()
-
-token_blacklist: set[str] = set()
-
-
-def revoke_token(jti: str) -> None:
-    token_blacklist.add(jti)
-
-
-def is_token_revoked(jti: str) -> bool:
-    return jti in token_blacklist
 
 
 def get_token(
@@ -54,7 +44,9 @@ def create_access_token(data: dict, expires_delta: timedelta | None = None) -> s
             minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES
         )
     jti = str(uuid.uuid4())
-    to_encode.update({"type": "access", "exp": expire, "jti": jti})
+    to_encode.update(
+        {"type": "access", "exp": expire, "jti": jti, "ver": data.get("ver", 0)}
+    )
     return jwt.encode(to_encode, settings.SECRET_KEY, algorithm=settings.ALGORITHM)
 
 
@@ -92,38 +84,40 @@ async def get_current_user(
     if not payload:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Token inválido o expirado",
+            detail="La sesión no es válida o expiró. Inicie sesión de nuevo",
         )
     if payload.get("type") != "access":
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Token inválido",
+            detail="La sesión no es válida. Inicie sesión de nuevo",
         )
     jti = payload.get("jti", "")
-    if is_token_revoked(jti):
+    from app.services.token_service import access_token_revocado
+
+    if await access_token_revocado(db, jti):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Token revocado",
+            detail="La sesión fue cerrada. Inicie sesión de nuevo",
         )
     username = payload.get("sub")
     if not username:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Token inválido",
+            detail="La sesión no es válida. Inicie sesión de nuevo",
         )
     result = await db.execute(
         select(Usuario).options(selectinload(Usuario.cuadro)).where(Usuario.username == username)
     )
     usuario = result.scalar_one_or_none()
-    if not usuario or not usuario.activo:
+    if not usuario or not usuario.puede_autenticarse():
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Usuario no encontrado o inactivo",
         )
-    if usuario.rol == "cuadro" and (usuario.cuadro is None or not usuario.cuadro.activo):
+    if payload.get("ver", 0) != usuario.sesion_version:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Usuario no encontrado o inactivo",
+            detail="La sesión fue cerrada. Inicie sesión de nuevo",
         )
     set_current_user(usuario.username)
     return usuario

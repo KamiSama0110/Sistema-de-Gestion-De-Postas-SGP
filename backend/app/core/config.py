@@ -1,7 +1,12 @@
+import logging
 from urllib.parse import quote_plus
 
-from pydantic import Field
+from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+logger = logging.getLogger(__name__)
+
+from app.utils.password_policy import CONTRASENAS_DEMO
 
 
 class Settings(BaseSettings):
@@ -46,11 +51,27 @@ class Settings(BaseSettings):
     # CORS (lista separada por comas)
     CORS_ORIGINS: str = "http://localhost:5173"
 
+    # Rate limiting: "remote_address" o "x_forwarded_for" (detrás de proxy confiable)
+    RATE_LIMIT_KEY_FUNC: str = "remote_address"
+
     # Seed (para despliegues demo en Render)
     SEED_DB: bool = False
 
     # Panel del cuadro
     MAX_GUARDIAS_CUADRO_POR_MES: int = 1
+
+    @model_validator(mode="after")
+    def _rechazar_contrasena_demo_admin(self):
+        if self.ADMIN_PASSWORD.strip().lower() in CONTRASENAS_DEMO:
+            mensaje = (
+                "La contraseña del administrador no puede ser una contraseña de "
+                "demostración. Configura una contraseña segura en ADMIN_PASSWORD."
+            )
+            if self.DEBUG:
+                logger.warning(mensaje)
+            else:
+                raise ValueError(mensaje)
+        return self
 
 
 settings = Settings()

@@ -50,12 +50,22 @@
           label="Contraseña"
           placeholder="Ingrese su contraseña"
           prepend-inner-icon="mdi-lock-outline"
-          :append-inner-icon="showPassword ? 'mdi-eye-off' : 'mdi-eye'"
           autocomplete="current-password"
           :disabled="loading"
           class="mb-6"
-          @click:append-inner="showPassword = !showPassword"
-        />
+        >
+          <template #append-inner>
+            <v-btn
+              :icon="showPassword ? 'mdi-eye-off' : 'mdi-eye'"
+              :aria-label="showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'"
+              :title="showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'"
+              variant="text"
+              density="compact"
+              size="small"
+              @click="showPassword = !showPassword"
+            />
+          </template>
+        </v-text-field>
         <v-btn
           type="submit"
           color="primary"

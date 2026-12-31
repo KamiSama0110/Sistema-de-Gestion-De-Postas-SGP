@@ -1,6 +1,9 @@
 <template>
   <div class="turnos-page mx-auto">
-    <div class="d-flex align-center justify-end mb-6">
+    <div class="d-flex flex-wrap align-center justify-end mb-6 ga-2">
+      <v-btn variant="tonal" prepend-icon="mdi-microsoft-excel" @click="dialogImportar = true">
+        Importar
+      </v-btn>
       <v-btn color="primary" prepend-icon="mdi-plus" @click="abrirCrear">
         Nuevo Turno
       </v-btn>
@@ -111,7 +114,7 @@
         </div>
 
         <!-- Desktop: table -->
-        <v-table v-else-if="!cargando && turnos.length > 0" key="table" density="comfortable">
+        <v-table v-else-if="!cargando && turnos.length > 0" key="table" density="default">
           <thead>
             <tr>
               <th class="text-body-1 font-weight-bold text-medium-emphasis">Nombre</th>
@@ -211,7 +214,7 @@
               item-title="nombre"
               item-value="id"
               variant="outlined"
-              density="comfortable"
+              density="default"
               :error-messages="errores.posta_id"
               class="mb-3"
             />
@@ -220,7 +223,7 @@
               label="Nombre *"
               placeholder="Ej: Turno A, Turno mañana..."
               variant="outlined"
-              density="comfortable"
+              density="default"
               :error-messages="errores.nombre"
               maxlength="50"
               counter="50"
@@ -236,7 +239,7 @@
                       readonly
                       append-inner-icon="mdi-clock-outline"
                       variant="outlined"
-                      density="comfortable"
+                      density="default"
                       :error-messages="errores.hora_inicio"
                       v-bind="menuProps"
                       class="mb-1"
@@ -277,7 +280,7 @@
                       readonly
                       append-inner-icon="mdi-clock-outline"
                       variant="outlined"
-                      density="comfortable"
+                      density="default"
                       :error-messages="errores.hora_fin"
                       v-bind="menuProps"
                       class="mb-1"
@@ -316,7 +319,7 @@
               type="number"
               min="1"
               variant="outlined"
-              density="comfortable"
+              density="default"
               :error-messages="errores.asp_requeridos"
               class="mb-1"
             />
@@ -344,6 +347,8 @@
         </v-card-actions>
       </v-card>
     </v-dialog>
+
+    <ImportarDialog v-model="dialogImportar" tipo="turnos" @importado="alImportar" />
   </div>
 </template>
 
@@ -354,8 +359,23 @@ import { postaApi } from '../api/posta'
 import { normalizeApiError } from '../utils/error'
 import { useToast } from '../composables/useToast'
 import SkeletonList from '../components/SkeletonList.vue'
+import ImportarDialog from '../components/ImportarDialog.vue'
+import { debounce } from '@/utils/debounce'
 
 const toast = useToast()
+const dialogImportar = ref(false)
+
+function alImportar(resumen) {
+  if (resumen?.creados) {
+    toast.success(
+      resumen.creados === 1
+        ? `Se importó 1 turno`
+        : `Se importaron ${resumen.creados} turnos`,
+    )
+  }
+  cargarTurnos()
+  cargarPostasList()
+}
 const { mobile, xs } = useDisplay()
 
 const turnos = ref([])
@@ -421,10 +441,6 @@ function emptyForm() {
   return { posta_id: null, nombre: '', hora_inicio: '', hora_fin: '', asp_requeridos: 1 }
 }
 
-function debounce(fn, ms) {
-  let timer
-  return (...args) => { clearTimeout(timer); timer = setTimeout(() => fn(...args), ms) }
-}
 
 const onBuscar = debounce(() => { pagina.value = 1; cargarTurnos() }, 300)
 

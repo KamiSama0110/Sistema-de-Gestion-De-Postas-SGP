@@ -6,9 +6,9 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from app.core.config import settings
 from app.core.security import get_password_hash, verify_password
 from app.models.usuario import Usuario
+from app.services.token_service import invalidar_sesiones_usuario
 
 logger = logging.getLogger(__name__)
 
@@ -23,7 +23,11 @@ async def get_usuario_by_username(db: AsyncSession, username: str) -> Usuario | 
 
 
 async def get_usuario_by_id(db: AsyncSession, usuario_id: int) -> Usuario | None:
-    result = await db.execute(select(Usuario).where(Usuario.id == usuario_id))
+    result = await db.execute(
+        select(Usuario)
+        .options(selectinload(Usuario.cuadro))
+        .where(Usuario.id == usuario_id)
+    )
     return result.scalar_one_or_none()
 
 
@@ -35,9 +39,7 @@ async def autenticar_usuario(
         return None
     if not verify_password(password, usuario.hashed_password):
         return None
-    if not usuario.activo:
-        return None
-    if usuario.rol == "cuadro" and (usuario.cuadro is None or not usuario.cuadro.activo):
+    if not usuario.puede_autenticarse():
         return None
     return usuario
 
@@ -61,19 +63,5 @@ async def cambiar_password(
             detail="La contraseña actual es incorrecta",
         )
     usuario.hashed_password = get_password_hash(password_nueva)
+    await invalidar_sesiones_usuario(db, usuario)
     await db.commit()
-
-
-async def crear_admin_inicial(db: AsyncSession) -> None:
-    try:
-        usuario = await get_usuario_by_username(db, settings.ADMIN_USERNAME)
-        if not usuario:
-            admin = Usuario(
-                username=settings.ADMIN_USERNAME,
-                hashed_password=get_password_hash(settings.ADMIN_PASSWORD),
-                activo=True,
-            )
-            db.add(admin)
-            await db.commit()
-    except Exception as e:
-        logger.error("Error creando admin inicial: %s", e)

@@ -117,6 +117,20 @@
         >
           {{ p.label }}
         </v-btn>
+        <v-divider vertical class="mx-1" />
+        <v-btn
+          :variant="filtroSinCerrar ? 'flat' : 'outlined'"
+          :color="filtroSinCerrar ? 'warning' : 'default'"
+          size="small"
+          class="text-none"
+          prepend-icon="mdi-timer-alert-outline"
+          @click="filtroSinCerrar = !filtroSinCerrar; reiniciar()"
+        >
+          Sin cerrar
+          <v-tooltip activator="parent" location="top">
+            Planificadas o activas de planes aprobados cuya franja terminó hace más de 24 h
+          </v-tooltip>
+        </v-btn>
       </div>
 
       <div aria-live="polite">
@@ -205,7 +219,7 @@
           </div>
 
           <!-- Desktop: table -->
-          <v-table v-else-if="!cargando && guardias.length > 0" key="table" density="comfortable">
+          <v-table v-else-if="!cargando && guardias.length > 0" key="table" density="default">
             <thead>
               <tr>
                 <th class="text-body-1 font-weight-bold text-medium-emphasis">Fecha</th>
@@ -399,7 +413,7 @@
                 readonly
                 append-inner-icon="mdi-calendar"
                 variant="outlined"
-                density="comfortable"
+                density="default"
                 v-bind="menuProps"
                 class="mb-2"
               />
@@ -414,7 +428,7 @@
                 readonly
                 append-inner-icon="mdi-clock-outline"
                 variant="outlined"
-                density="comfortable"
+                density="default"
                 v-bind="menuProps"
               />
             </template>
@@ -459,7 +473,7 @@
                 readonly
                 append-inner-icon="mdi-calendar"
                 variant="outlined"
-                density="comfortable"
+                density="default"
                 v-bind="menuProps"
                 class="mb-2"
               />
@@ -474,7 +488,7 @@
                 readonly
                 append-inner-icon="mdi-clock-outline"
                 variant="outlined"
-                density="comfortable"
+                density="default"
                 v-bind="menuProps"
               />
             </template>
@@ -515,14 +529,14 @@
             v-model="motivoIncumplir"
             :label="justificada ? 'Motivo *' : 'Motivo (opcional)'"
             variant="outlined"
-            density="comfortable"
+            density="default"
             rows="3"
             auto-grow
             maxlength="300"
             counter
             class="mb-2"
           />
-          <v-switch v-model="justificada" color="primary" label="Justificada" density="comfortable" hide-details />
+          <v-switch v-model="justificada" color="primary" label="Justificada" density="default" hide-details />
         </v-card-text>
         <v-card-actions class="pa-5 pt-0">
           <v-spacer />
@@ -549,7 +563,7 @@
             v-model="motivoCancelar"
             label="Motivo *"
             variant="outlined"
-            density="comfortable"
+            density="default"
             rows="3"
             auto-grow
             maxlength="300"
@@ -586,6 +600,7 @@ import { normalizeApiError } from '../utils/error'
 import { useToast } from '../composables/useToast'
 import SkeletonList from '../components/SkeletonList.vue'
 import IncidenciasGuardiaDialog from '../components/IncidenciasGuardiaDialog.vue'
+import { debounce } from '@/utils/debounce'
 
 const route = useRoute()
 const router = useRouter()
@@ -608,8 +623,12 @@ const periodo = ref('todo')
 const desde = ref(null)
 const hasta = ref(null)
 
+const ESTADOS_QUERY = ['planificada', 'activa', 'finalizada', 'incumplida', 'cancelada']
+const PERIODOS_QUERY = ['hoy', 'semana', 'mes', 'todo']
 const filtroCuadro = ref(null)
-const filtroEstado = ref(null)
+const filtroEstado = ref(ESTADOS_QUERY.includes(route.query.estado) ? route.query.estado : null)
+// ?sin_cerrar=1: misma regla que la alerta del dashboard (fin de franja hace más de 24 h).
+const filtroSinCerrar = ref(route.query.sin_cerrar === '1')
 const cuadrosList = ref([])
 const buscar = ref('')
 
@@ -808,13 +827,6 @@ function reiniciar() {
   return cargarGuardias()
 }
 
-function debounce(fn, ms) {
-  let timer = null
-  return (...args) => {
-    clearTimeout(timer)
-    timer = setTimeout(() => fn(...args), ms)
-  }
-}
 
 const onBuscar = debounce(() => reiniciar(), 300)
 
@@ -848,6 +860,7 @@ async function cargarGuardias() {
     if (filtroEstado.value) params.estado = filtroEstado.value
     if (planIdFiltro.value) params.plan_id = planIdFiltro.value
     if (guardiaIdFiltro.value) params.guardia_id = guardiaIdFiltro.value
+    if (filtroSinCerrar.value) params.sin_cerrar = true
     if (buscar.value?.trim()) params.buscar = buscar.value.trim()
     const res = await guardiaCuadroApi.listar(params)
     guardias.value = res.data.items || []
@@ -1028,7 +1041,7 @@ async function cargarOpciones() {
 }
 
 onMounted(async () => {
-  await setPeriodo('todo')
+  await setPeriodo(PERIODOS_QUERY.includes(route.query.periodo) ? route.query.periodo : 'todo')
   if (guardiaIdFiltro.value) {
     const objetivo = guardias.value.find((g) => g.id === guardiaIdFiltro.value)
     if (objetivo) abrirDetalle(objetivo)

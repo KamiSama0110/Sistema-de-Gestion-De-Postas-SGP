@@ -18,7 +18,7 @@
         v-model="tab"
         color="primary"
         show-arrows
-        density="comfortable"
+        density="default"
         slider-transition="grow"
         :slider-transition-duration="300"
         class="mb-4"
@@ -38,7 +38,7 @@
               readonly
               append-inner-icon="mdi-calendar"
               hide-details
-              density="comfortable"
+              density="default"
               :style="mobile ? undefined : 'max-width: 180px'"
             />
           </template>
@@ -54,7 +54,7 @@
               readonly
               append-inner-icon="mdi-calendar"
               hide-details
-              density="comfortable"
+              density="default"
               :style="mobile ? undefined : 'max-width: 180px'"
             />
           </template>
@@ -72,6 +72,17 @@
           @click="exportarPDF"
         >
           PDF
+        </v-btn>
+
+        <v-btn
+          v-if="datos && !estaVacio"
+          variant="tonal"
+          color="success"
+          prepend-icon="mdi-file-excel-box"
+          :class="mobile ? 'w-100' : ''"
+          @click="exportarExcel"
+        >
+          Excel
         </v-btn>
       </div>
     </v-card>
@@ -103,6 +114,13 @@
                 {{ c.label }}: {{ c.value }}
               </v-chip>
             </div>
+            <div
+              v-if="!estaVacio && (tab === 'cobertura' || tab === 'ausentismo')"
+              class="text-caption text-medium-emphasis mt-n3 mb-5"
+            >
+              Porcentajes sobre guardias cerradas (finalizadas + ausentes). Las planificadas o activas aún no
+              tienen resultado y no se incluyen. Cobertura y ausentismo suman 100 %.
+            </div>
 
             <div v-if="barras.length" class="mb-5">
               <div class="text-body-2 font-weight-medium mb-2">{{ barrasTitulo }}</div>
@@ -126,6 +144,7 @@ import { jsPDF } from 'jspdf'
 import { applyPlugin } from 'jspdf-autotable'
 import { reporteApi } from '../api/reporte'
 import { normalizeApiError } from '../utils/error'
+import { exportarExcelArchivo } from '../utils/exportExcel'
 import { useToast } from '../composables/useToast'
 import { SEVERIDADES, tipoLabel, severidadLabel, severidadColor } from '../utils/incidencia'
 import SkeletonList from '../components/SkeletonList.vue'
@@ -239,18 +258,20 @@ const resumenChips = computed(() => {
   if (!d) return []
   if (tab.value === 'cobertura') {
     return [
-      { label: 'Cobertura', value: pct(d.cobertura_general), color: d.cobertura_general >= 80 ? 'success' : 'warning' },
-      { label: 'Planificadas', value: num(d.total_planificadas), color: 'primary' },
+      { label: 'Cobertura', value: pct(d.cobertura_general), color: d.cobertura_general == null ? 'grey' : d.cobertura_general >= 80 ? 'success' : 'warning' },
+      { label: 'Cerradas', value: num(d.total_cerradas), color: 'primary' },
       { label: 'Finalizadas', value: num(d.total_finalizadas), color: 'success' },
-      { label: 'Sin cubrir', value: num(d.total_sin_cubrir), color: 'error' },
+      { label: 'Ausentes', value: num(d.total_ausentes), color: 'error' },
+      { label: 'Sin cerrar (no incluidas)', value: num(d.total_pendientes), color: 'grey' },
     ]
   }
   if (tab.value === 'ausentismo') {
     return [
       { label: 'Ausentismo', value: pct(d.porcentaje_ausentismo), color: 'warning' },
       { label: 'Ausencias', value: num(d.total_ausencias), color: 'error' },
-      { label: 'Sin cubrir', value: num(d.guardias_sin_cubrir), color: 'error' },
-      { label: 'Planificadas', value: num(d.total_planificadas), color: 'primary' },
+      { label: 'Sin justificar', value: num(d.total_injustificadas), color: 'error' },
+      { label: 'Cerradas', value: num(d.total_cerradas), color: 'primary' },
+      { label: 'Sin cerrar (no incluidas)', value: num(d.total_pendientes), color: 'grey' },
     ]
   }
   if (tab.value === 'horas_asp') {
@@ -292,7 +313,7 @@ const barras = computed(() => {
         label: p.posta_nombre,
         value: valor,
         porcentaje: valor,
-        color: valor >= 80 ? 'success' : 'warning',
+        color: p.porcentaje_cobertura == null ? 'grey' : valor >= 80 ? 'success' : 'warning',
       }
     })
   }
@@ -332,9 +353,10 @@ const columnas = computed(() => {
   const cols = {
     cobertura: [
       { key: 'posta_nombre', label: 'Posta', primary: true },
-      { key: 'planificadas', label: 'Planificadas', align: 'right' },
+      { key: 'cerradas', label: 'Cerradas', align: 'right' },
       { key: 'finalizadas', label: 'Finalizadas', align: 'right' },
       { key: 'ausentes', label: 'Ausentes', align: 'right' },
+      { key: 'pendientes', label: 'Sin cerrar', align: 'right' },
       { key: 'porcentaje_cobertura', label: 'Cobertura', align: 'right', fn: pct },
     ],
     ausentismo: [
@@ -421,6 +443,19 @@ onMounted(() => {
   generar()
 })
 
+function exportarExcel() {
+  if (!datos.value || estaVacio.value) return
+  exportarExcelArchivo({
+    nombreArchivo: `reporte_${tab.value}_${desde.value}_${hasta.value}`,
+    titulo: `Reporte: ${reporteActivo.value.label}`,
+    periodo: periodoLabel.value,
+    resumen: resumenChips.value.map((c) => ({ label: c.label, value: c.value })),
+    columnas: columnas.value,
+    filas: filas.value,
+  })
+  toast.success('Excel exportado')
+}
+
 function exportarPDF() {
   if (!datos.value) return
   const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' })
@@ -442,7 +477,7 @@ function exportarPDF() {
     doc.text('SGP', 14, 11)
     doc.setFontSize(9)
     doc.setFont('helvetica', 'normal')
-    doc.text('Sistema de Gestion de Postas', 14, 17)
+    doc.text('Sistema de Gestión de Postas', 14, 17)
     doc.setFontSize(14)
     doc.setFont('helvetica', 'bold')
     doc.text(`Reporte: ${reporteActivo.value.label}`, 14, 25)
@@ -458,8 +493,8 @@ function exportarPDF() {
     doc.rect(0, pageH - 10, pageW, 10, 'F')
     doc.setFontSize(7)
     doc.setTextColor(...grey)
-    doc.text('SGP - Sistema de Gestion de Postas', 14, pageH - 4)
-    doc.text(`Pagina ${pageNum}`, pageW - 14, pageH - 4, { align: 'right' })
+    doc.text('SGP - Sistema de Gestión de Postas', 14, pageH - 4)
+    doc.text(`Página ${pageNum}`, pageW - 14, pageH - 4, { align: 'right' })
   }
 
   function drawSummaryBoxes(items, startY) {

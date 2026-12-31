@@ -18,7 +18,7 @@
         v-model="tab"
         color="primary"
         show-arrows
-        density="comfortable"
+        density="default"
         slider-transition="grow"
         :slider-transition-duration="300"
         class="mb-4"
@@ -39,7 +39,7 @@
               :items="anios"
               label="Año"
               hide-details
-              density="comfortable"
+              density="default"
               :style="mobile ? undefined : 'max-width: 140px'"
             />
             <v-select
@@ -49,7 +49,7 @@
               item-value="value"
               label="Mes"
               hide-details
-              density="comfortable"
+              density="default"
               :style="mobile ? undefined : 'max-width: 220px'"
             />
           </template>
@@ -64,7 +64,7 @@
                   readonly
                   append-inner-icon="mdi-calendar"
                   hide-details
-                  density="comfortable"
+                  density="default"
                   :style="mobile ? undefined : 'max-width: 180px'"
                 />
               </template>
@@ -80,7 +80,7 @@
                   readonly
                   append-inner-icon="mdi-calendar"
                   hide-details
-                  density="comfortable"
+                  density="default"
                   :style="mobile ? undefined : 'max-width: 180px'"
                 />
               </template>
@@ -97,7 +97,7 @@
               label="Severidad"
               clearable
               hide-details
-              density="comfortable"
+              density="default"
               :style="mobile ? undefined : 'max-width: 170px'"
             />
             <v-select
@@ -108,7 +108,7 @@
               label="Tipo"
               clearable
               hide-details
-              density="comfortable"
+              density="default"
               :style="mobile ? undefined : 'max-width: 200px'"
             />
           </template>
@@ -121,9 +121,24 @@
             color="error"
             prepend-icon="mdi-file-pdf-box"
             :class="mobile ? 'w-100' : ''"
+            :loading="exportando === 'pdf'"
+            :disabled="!!exportando"
             @click="exportarPDF"
           >
             PDF
+          </v-btn>
+
+          <v-btn
+            v-if="datos && !estaVacio"
+            variant="tonal"
+            color="success"
+            prepend-icon="mdi-file-excel-box"
+            :class="mobile ? 'w-100' : ''"
+            :loading="exportando === 'excel'"
+            :disabled="!!exportando"
+            @click="exportarExcel"
+          >
+            Excel
           </v-btn>
         </div>
       </Transition>
@@ -160,6 +175,33 @@
               {{ c.label }}: {{ c.value }}
             </v-chip>
           </div>
+
+          <v-alert
+            v-if="tab === 'cumplimiento' && datos.fuera_de_slot?.length"
+            type="warning"
+            variant="tonal"
+            density="compact"
+            class="mb-4"
+          >
+            <div class="text-body-2 font-weight-medium mb-2">
+              {{ datos.fuera_de_slot.length }} guardias fuera de las franjas aplicables
+            </div>
+            <div class="d-flex flex-wrap ga-2">
+              <v-chip
+                v-for="g in datos.fuera_de_slot"
+                :key="g.guardia_id"
+                size="x-small"
+                variant="outlined"
+                color="warning"
+                label
+              >
+                {{ g.fecha }} · {{ g.franja_nombre }} · {{ g.cuadro_nombre }}
+              </v-chip>
+            </div>
+            <div class="text-caption mt-2">
+              Registros históricos en feriado o en días en que la franja no opera. No cuentan para la cobertura.
+            </div>
+          </v-alert>
 
           <v-row v-if="tab === 'cumplimiento'" dense class="mb-4">
             <v-col cols="12" md="6">
@@ -248,6 +290,7 @@ import { jsPDF } from 'jspdf'
 import { applyPlugin } from 'jspdf-autotable'
 import { reporteCuadroApi } from '../api/reporteCuadro'
 import { normalizeApiError } from '../utils/error'
+import { exportarExcelArchivo } from '../utils/exportExcel'
 import { useToast } from '../composables/useToast'
 import { TIPOS_INCIDENCIA, SEVERIDADES, tipoLabel, severidadLabel, severidadColor } from '../utils/incidencia'
 import { formatFechaHora } from '../utils/formatters'
@@ -305,6 +348,8 @@ const tipoFiltro = ref(null)
 const pagina = ref(1)
 const tamanoPagina = 20
 const cargando = ref(false)
+// 'excel' | 'pdf' mientras se prepara una exportación.
+const exportando = ref('')
 const error = ref('')
 const sinPlanAprobado = ref(false)
 const mensajeSinPlan = ref('No hay un plan aprobado para ese mes')
@@ -405,9 +450,10 @@ const resumenChips = computed(() => {
   if (!d) return []
   if (tab.value === 'cumplimiento') {
     return [
-      { label: 'Slots', value: d.slots_totales, color: 'primary' },
+      { label: 'Franjas programadas', value: d.slots_totales, color: 'primary' },
       { label: 'Cubiertos', value: d.cubiertos, color: 'success' },
       { label: 'Sin cubrir', value: d.sin_cubrir, color: 'error' },
+      { label: 'Fuera de franja', value: d.fuera_de_slot?.length || 0, color: 'warning' },
       { label: 'Cobertura', value: pct(d.porcentaje_cobertura), color: d.porcentaje_cobertura >= 80 ? 'success' : 'warning' },
       {
         label: 'Cumplimiento',
@@ -426,12 +472,12 @@ const resumenChips = computed(() => {
   if (tab.value === 'incidencias') {
     return [
       { label: 'Total', value: d.total, color: 'warning' },
-      { label: 'Requieren seguimiento', value: d.requieren_seguimiento, color: 'error' },
+      { label: 'Pendientes de seguimiento', value: d.requieren_seguimiento, color: 'error' },
     ]
   }
   if (tab.value === 'dias_sin_cubrir') {
     return [
-      { label: 'Slots', value: d.slots_totales, color: 'primary' },
+      { label: 'Franjas programadas', value: d.slots_totales, color: 'primary' },
       { label: 'Sin cubrir', value: d.sin_cubrir, color: 'error' },
       { label: 'Feriados', value: d.feriados?.length || 0, color: 'info' },
       { label: 'Plan', value: planEstadoLabel(d.estado_plan), color: planEstadoColor(d.estado_plan) },
@@ -556,9 +602,10 @@ const filasCumplimiento = computed(() => {
   const d = datos.value
   if (!d) return []
   return [
-    { concepto: 'Slots del plan', valor: d.slots_totales },
+    { concepto: 'Franjas programadas del plan', valor: d.slots_totales },
     { concepto: 'Cubiertos', valor: d.cubiertos },
     { concepto: 'Sin cubrir', valor: d.sin_cubrir },
+    { concepto: 'Guardias fuera de franja', valor: d.fuera_de_slot?.length || 0 },
     { concepto: 'Planificadas', valor: d.planificadas },
     { concepto: 'Activas', valor: d.activas },
     { concepto: 'Finalizadas', valor: d.finalizadas },
@@ -578,14 +625,51 @@ const filas = computed(() => {
   if (tab.value === 'guardias_por_cuadro') {
     return (d.items || []).map((i) => ({ ...i, ultima_guardia: i.ultima_guardia || '—' }))
   }
-  if (tab.value === 'incidencias') {
-    return (d.items || []).map((i) => ({ ...i, fecha_hora: formatFechaHora(i.fecha_hora) }))
-  }
+  if (tab.value === 'incidencias') return filasIncidencias(d.items)
   if (tab.value === 'dias_sin_cubrir') {
     return (d.dias || []).map((row) => ({ ...row, marca: marcaDia(row) }))
   }
   return (d.items || []).map((i) => ({ ...i, justificada: siNo(i.justificada), motivo: i.motivo || '—' }))
 })
+
+function filasIncidencias(items) {
+  return (items || []).map((i) => ({ ...i, fecha_hora: formatFechaHora(i.fecha_hora) }))
+}
+
+function paramsIncidencias() {
+  return {
+    ...paramsRango(),
+    ...(severidadFiltro.value ? { severidad: severidadFiltro.value } : {}),
+    ...(tipoFiltro.value ? { tipo: tipoFiltro.value } : {}),
+  }
+}
+
+// Tamaño máximo de página que acepta la API.
+const TAMANO_PAGINA_EXPORTACION = 100
+
+/**
+ * Filas a exportar. En incidencias la tabla está paginada, así que se piden
+ * todas las páginas al backend con los mismos filtros; en el resto de
+ * reportes se usan las filas ya cargadas.
+ */
+async function filasParaExportar() {
+  if (tab.value !== 'incidencias') return filas.value
+  const total = datos.value?.total || 0
+  if (total <= filas.value.length) return filas.value
+  const items = []
+  const paginas = Math.ceil(total / TAMANO_PAGINA_EXPORTACION)
+  for (let page = 1; page <= paginas; page++) {
+    const res = await reporteCuadroApi.incidencias({
+      ...paramsIncidencias(),
+      page,
+      size: TAMANO_PAGINA_EXPORTACION,
+    })
+    const lote = res.data?.items || []
+    items.push(...lote)
+    if (lote.length < TAMANO_PAGINA_EXPORTACION) break
+  }
+  return filasIncidencias(items)
+}
 
 function paramsRango() {
   return {
@@ -639,11 +723,9 @@ async function generar() {
       res = await reporteCuadroApi.guardiasPorCuadro(paramsRango())
     } else if (tab.value === 'incidencias') {
       res = await reporteCuadroApi.incidencias({
-        ...paramsRango(),
+        ...paramsIncidencias(),
         page: pagina.value,
         size: tamanoPagina,
-        ...(severidadFiltro.value ? { severidad: severidadFiltro.value } : {}),
-        ...(tipoFiltro.value ? { tipo: tipoFiltro.value } : {}),
       })
     } else {
       res = await reporteCuadroApi.incumplimientos(paramsRango())
@@ -698,8 +780,68 @@ onMounted(() => {
   generar()
 })
 
-function exportarPDF() {
-  if (!datos.value) return
+function notaExcel() {
+  if (tab.value === 'cumplimiento') {
+    const fuera = datos.value?.fuera_de_slot || []
+    if (!fuera.length) return ''
+    const detalle = fuera
+      .map((g) => `${g.fecha} ${g.franja_nombre} (${g.cuadro_nombre})`)
+      .join('; ')
+    return (
+      `Hay ${fuera.length} guardias fuera de las franjas aplicables ` +
+      `(feriado o día no operativo): ${detalle}. No se incluyen en la cobertura.`
+    )
+  }
+  if (tab.value !== 'incidencias') return ''
+  const filtros = []
+  if (severidadFiltro.value) filtros.push(`severidad: ${severidadLabel(severidadFiltro.value)}`)
+  if (tipoFiltro.value) filtros.push(`tipo: ${tipoLabel(tipoFiltro.value)}`)
+  return filtros.length ? `Filtros aplicados: ${filtros.join(', ')}.` : ''
+}
+
+async function exportarExcel() {
+  if (!datos.value || estaVacio.value || exportando.value) return
+  exportando.value = 'excel'
+  let filasExportar
+  try {
+    filasExportar = await filasParaExportar()
+  } catch (e) {
+    toast.error(normalizeApiError(e, 'No se pudo preparar la exportación'))
+    return
+  } finally {
+    exportando.value = ''
+  }
+  const nota = notaExcel()
+  const nombrePeriodo =
+    reporteActivo.value.selector === 'mes'
+      ? `${anio.value}-${String(mes.value).padStart(2, '0')}`
+      : `${desde.value}_${hasta.value}`
+  exportarExcelArchivo({
+    nombreArchivo: `reporte_${tab.value}_${nombrePeriodo}`,
+    titulo: `Reporte: ${reporteActivo.value.label}`,
+    periodo: periodoLabel.value,
+    resumen: resumenChips.value.map((c) => ({ label: c.label, value: c.value })),
+    columnas: columnas.value,
+    filas: filasExportar,
+    nota,
+  })
+  toast.success(
+    tab.value === 'incidencias' ? `Excel exportado (${filasExportar.length} registros)` : 'Excel exportado',
+  )
+}
+
+async function exportarPDF() {
+  if (!datos.value || exportando.value) return
+  exportando.value = 'pdf'
+  let filasExportar
+  try {
+    filasExportar = await filasParaExportar()
+  } catch (e) {
+    toast.error(normalizeApiError(e, 'No se pudo preparar la exportación'))
+    return
+  } finally {
+    exportando.value = ''
+  }
   const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' })
   const pageW = doc.internal.pageSize.getWidth()
   const pageH = doc.internal.pageSize.getHeight()
@@ -719,7 +861,7 @@ function exportarPDF() {
     doc.text('SGP', 14, 11)
     doc.setFontSize(9)
     doc.setFont('helvetica', 'normal')
-    doc.text('Sistema de Gestion de Postas', 14, 17)
+    doc.text('Sistema de Gestión de Postas', 14, 17)
     doc.setFontSize(14)
     doc.setFont('helvetica', 'bold')
     doc.text(`Reporte: ${reporteActivo.value.label}`, 14, 25)
@@ -735,8 +877,8 @@ function exportarPDF() {
     doc.rect(0, pageH - 10, pageW, 10, 'F')
     doc.setFontSize(7)
     doc.setTextColor(...grey)
-    doc.text('SGP - Sistema de Gestion de Postas', 14, pageH - 4)
-    doc.text(`Pagina ${pageNum}`, pageW - 14, pageH - 4, { align: 'right' })
+    doc.text('SGP - Sistema de Gestión de Postas', 14, pageH - 4)
+    doc.text(`Página ${pageNum}`, pageW - 14, pageH - 4, { align: 'right' })
   }
 
   function drawSummaryBoxes(items, startY) {
@@ -766,7 +908,7 @@ function exportarPDF() {
   )
 
   const head = [columnas.value.map((c) => c.label)]
-  const body = filas.value.map((fila) =>
+  const body = filasExportar.map((fila) =>
     columnas.value.map((col) => {
       const valor = col.fn ? col.fn(fila[col.key]) : fila[col.key]
       return valor == null || valor === '' ? '—' : String(valor)
@@ -816,7 +958,9 @@ function exportarPDF() {
       ? `${anio.value}-${String(mes.value).padStart(2, '0')}`
       : `${desde.value}_${hasta.value}`
   doc.save(`reporte_${tab.value}_${nombrePeriodo}.pdf`)
-  toast.success('PDF exportado')
+  toast.success(
+    tab.value === 'incidencias' ? `PDF exportado (${filasExportar.length} registros)` : 'PDF exportado',
+  )
 }
 </script>
 

@@ -5,7 +5,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from app.models.cuadro import Cuadro
+from app.models.cuadro import Cuadro, FranjaCuadro
 from app.models.enums import EstadoGuardiaCuadroEnum, EstadoPlanGuardiaEnum
 from app.models.plan_guardia_cuadro import GuardiaCuadro, PlanGuardiaCuadro
 from app.schemas.plan import (
@@ -25,7 +25,9 @@ from app.core.config import settings
 from app.services.cuadro_service import get_cuadro_by_id
 from app.services.feriado_service import get_feriado_by_fecha
 from app.services.franja_service import get_franja_by_id
+from app.utils.cierre import condicion_cuadro_sin_cerrar
 from app.utils.sql import _escape_like
+from app.utils.pagination import contar, paginar
 
 MAX_GUARDIAS_CUADRO_POR_MES = settings.MAX_GUARDIAS_CUADRO_POR_MES
 
@@ -211,8 +213,8 @@ async def listar_planes(
     if estado is not None:
         query = query.where(PlanGuardiaCuadro.estado == estado)
 
-    count_query = select(func.count()).select_from(query.subquery())
-    total = (await db.execute(count_query)).scalar() or 0
+
+    total = await contar(db, query)
 
     conteo_subq = (
         select(GuardiaCuadro.plan_id, func.count().label("cantidad"))
@@ -222,8 +224,11 @@ async def listar_planes(
     query = query.outerjoin(
         conteo_subq, conteo_subq.c.plan_id == PlanGuardiaCuadro.id
     ).add_columns(func.coalesce(conteo_subq.c.cantidad, 0).label("cantidad_guardias"))
-    query = query.order_by(PlanGuardiaCuadro.anio.desc(), PlanGuardiaCuadro.mes.desc())
-    query = query.offset((page - 1) * size).limit(size)
+    query = paginar(
+        query.order_by(PlanGuardiaCuadro.anio.desc(), PlanGuardiaCuadro.mes.desc()),
+        page=page,
+        size=size,
+    )
 
     result = await db.execute(query)
     filas = result.all()
@@ -609,10 +614,17 @@ async def listar_guardias(
     hasta: date | None = None,
     buscar: str | None = None,
     guardia_id: int | None = None,
+    sin_cerrar: bool = False,
 ) -> dict:
     query = select(GuardiaCuadro).options(
         selectinload(GuardiaCuadro.cuadro), selectinload(GuardiaCuadro.franja)
     )
+    if sin_cerrar:
+        query = (
+            query.join(FranjaCuadro, FranjaCuadro.id == GuardiaCuadro.franja_id)
+            .join(PlanGuardiaCuadro, PlanGuardiaCuadro.id == GuardiaCuadro.plan_id)
+            .where(condicion_cuadro_sin_cerrar())
+        )
     if guardia_id is not None:
         query = query.where(GuardiaCuadro.id == guardia_id)
     if plan_id is not None:
@@ -632,11 +644,9 @@ async def listar_guardias(
         )
         query = query.where(GuardiaCuadro.cuadro_id.in_(cuadros_match))
 
-    count_query = select(func.count()).select_from(query.subquery())
-    total = (await db.execute(count_query)).scalar() or 0
 
-    query = query.order_by(GuardiaCuadro.fecha, GuardiaCuadro.id)
-    query = query.offset((page - 1) * size).limit(size)
+    total = await contar(db, query)
+    query = paginar(query.order_by(GuardiaCuadro.fecha, GuardiaCuadro.id), page=page, size=size)
     items = (await db.execute(query)).scalars().all()
 
     return {"total": total, "page": page, "size": size, "items": items}

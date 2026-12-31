@@ -1,6 +1,9 @@
 <template>
   <div class="cargos-page mx-auto">
-    <div class="d-flex align-center justify-end mb-6">
+    <div class="d-flex flex-wrap align-center justify-end mb-6 ga-2">
+      <v-btn variant="tonal" prepend-icon="mdi-microsoft-excel" @click="dialogImportar = true">
+        Importar
+      </v-btn>
       <v-btn color="primary" prepend-icon="mdi-plus" @click="abrirCrear">
         Nuevo Cargo
       </v-btn>
@@ -56,12 +59,7 @@
         @click:close="avisoAfectados = null"
       >
         Se desactivó «{{ avisoAfectados.nombre }}».
-        {{
-          avisoAfectados.cantidad === 1
-            ? '1 ASP activo sigue asignado'
-            : `${avisoAfectados.cantidad} ASP activos siguen asignados`
-        }}
-        a este cargo.
+        {{ textoAfectados(avisoAfectados) }} a este cargo.
       </v-alert>
 
       <div aria-live="polite">
@@ -84,6 +82,7 @@
                 <div>
                   <div class="text-body-1 font-weight-medium">{{ cargo.nombre }}</div>
                   <div v-if="cargo.descripcion" class="text-body-2 text-medium-emphasis">{{ cargo.descripcion }}</div>
+                  <div class="text-caption text-medium-emphasis">Ámbito: {{ etiquetaAmbito(cargo.ambito) }}</div>
                 </div>
               </div>
               <v-chip :color="cargo.activo ? 'success' : 'grey'" variant="elevated" size="x-small" label class="font-weight-bold">
@@ -110,11 +109,12 @@
         </div>
 
         <!-- Desktop: table -->
-        <v-table v-else-if="!cargando && cargos.length > 0" key="table" density="comfortable">
+        <v-table v-else-if="!cargando && cargos.length > 0" key="table" density="default">
           <thead>
             <tr>
               <th class="text-body-1 font-weight-bold text-medium-emphasis">Nombre</th>
               <th class="text-body-1 font-weight-bold text-medium-emphasis">Descripción</th>
+              <th class="text-body-1 font-weight-bold text-medium-emphasis">Ámbito</th>
               <th class="text-body-1 font-weight-bold text-medium-emphasis">Estado</th>
               <th class="text-body-1 font-weight-bold text-medium-emphasis text-right">Acciones</th>
             </tr>
@@ -123,6 +123,7 @@
             <tr v-for="cargo in cargos" :key="cargo.id">
               <td class="font-weight-medium text-body-1">{{ cargo.nombre }}</td>
               <td class="text-medium-emphasis text-body-1">{{ cargo.descripcion || '—' }}</td>
+              <td class="text-body-2">{{ etiquetaAmbito(cargo.ambito) }}</td>
               <td>
                 <v-chip
                   :color="cargo.activo ? 'success' : 'grey'"
@@ -222,7 +223,7 @@
               label="Nombre *"
               placeholder="Ej: ASP, Supervisor..."
               variant="outlined"
-              density="comfortable"
+              density="default"
               :error-messages="errores.nombre"
               maxlength="100"
               counter="100"
@@ -234,10 +235,20 @@
               label="Descripción (opcional)"
               placeholder="Describe las funciones de este cargo..."
               variant="outlined"
-              density="comfortable"
+              density="default"
               :error-messages="errores.descripcion"
               rows="3"
               auto-grow
+              class="mb-2"
+            />
+            <v-select
+              v-model="form.ambito"
+              label="Ámbito *"
+              :items="ambitosCargo"
+              item-title="label"
+              item-value="value"
+              variant="outlined"
+              density="default"
               class="mb-2"
             />
           </v-form>
@@ -264,6 +275,8 @@
         </v-card-actions>
       </v-card>
     </v-dialog>
+
+    <ImportarDialog v-model="dialogImportar" tipo="cargos" @importado="alImportar" />
   </div>
 </template>
 
@@ -274,8 +287,22 @@ import { cargoApi } from '../api/cargo'
 import { normalizeApiError } from '../utils/error'
 import { useToast } from '../composables/useToast'
 import SkeletonList from '../components/SkeletonList.vue'
+import ImportarDialog from '../components/ImportarDialog.vue'
+import { debounce } from '@/utils/debounce'
 
 const toast = useToast()
+const dialogImportar = ref(false)
+
+function alImportar(resumen) {
+  if (resumen?.creados) {
+    toast.success(
+      resumen.creados === 1
+        ? `Se importó 1 cargo`
+        : `Se importaron ${resumen.creados} cargos`,
+    )
+  }
+  cargarCargos()
+}
 const { mobile, xs } = useDisplay()
 
 const cargos = ref([])
@@ -288,10 +315,35 @@ const buscar = ref('')
 const avisoAfectados = ref(null)
 const estadoEnCurso = ref(new Set())
 
+const ambitosCargo = [
+  { label: 'ASP', value: 'asp' },
+  { label: 'Cuadros', value: 'cuadro' },
+  { label: 'Ambos', value: 'ambos' },
+]
+
+function etiquetaAmbito(ambito) {
+  return ambitosCargo.find((a) => a.value === ambito)?.label || 'Ambos'
+}
+
+function textoAfectados(aviso) {
+  const partes = []
+  if (aviso.asp > 0) {
+    partes.push(aviso.asp === 1
+      ? '1 ASP activo sigue asignado'
+      : `${aviso.asp} ASP activos siguen asignados`)
+  }
+  if (aviso.cuadros > 0) {
+    partes.push(aviso.cuadros === 1
+      ? '1 cuadro activo sigue asignado'
+      : `${aviso.cuadros} cuadros activos siguen asignados`)
+  }
+  return partes.join(' y ')
+}
+
 const dialogAbierto = ref(false)
 const editando = ref(null)
 const guardando = ref(false)
-const form = ref({ nombre: '', descripcion: '' })
+const form = ref({ nombre: '', descripcion: '', ambito: 'ambos' })
 const errores = ref({})
 const tituloDialog = ref('Nuevo Cargo')
 
@@ -326,7 +378,7 @@ function cambiarPagina(delta) {
 
 function abrirCrear() {
   editando.value = null
-  form.value = { nombre: '', descripcion: '' }
+  form.value = { nombre: '', descripcion: '', ambito: 'ambos' }
   errores.value = {}
   tituloDialog.value = 'Nuevo Cargo'
   dialogAbierto.value = true
@@ -334,7 +386,11 @@ function abrirCrear() {
 
 function abrirEditar(cargo) {
   editando.value = cargo
-  form.value = { nombre: cargo.nombre, descripcion: cargo.descripcion || '' }
+  form.value = {
+    nombre: cargo.nombre,
+    descripcion: cargo.descripcion || '',
+    ambito: cargo.ambito || 'ambos',
+  }
   errores.value = {}
   tituloDialog.value = 'Editar Cargo'
   dialogAbierto.value = true
@@ -357,7 +413,10 @@ async function guardar() {
   if (!validar()) return
   guardando.value = true
   try {
-    const payload = { nombre: form.value.nombre.trim() }
+    const payload = {
+      nombre: form.value.nombre.trim(),
+      ambito: form.value.ambito,
+    }
     if (form.value.descripcion.trim()) payload.descripcion = form.value.descripcion.trim()
 
     if (editando.value) {
@@ -398,14 +457,15 @@ async function guardar() {
 
 async function toggleEstado(cargo) {
   if (estadoEnCurso.value.has(cargo.id)) return
-  estadoEnCurso.value.add(cargo.id)
+  estadoEnCurso.value = new Set([...estadoEnCurso.value, cargo.id])
   const estabaActivo = cargo.activo
   cargo.activo = !estabaActivo
   try {
     const { data } = await cargoApi.cambiarEstado(cargo.id, !estabaActivo)
-    const afectados = data?.asp_activos_afectados ?? 0
-    if (estabaActivo && afectados > 0) {
-      avisoAfectados.value = { nombre: cargo.nombre, cantidad: afectados }
+    const asp = data?.asp_activos_afectados ?? 0
+    const cuadros = data?.cuadro_activos_afectados ?? 0
+    if (estabaActivo && (asp > 0 || cuadros > 0)) {
+      avisoAfectados.value = { nombre: cargo.nombre, asp, cuadros }
       await nextTick()
       document
         .getElementById('aviso-afectados')
@@ -419,7 +479,9 @@ async function toggleEstado(cargo) {
     cargo.activo = estabaActivo
     toast.error(normalizeApiError(e, 'Error al cambiar estado'))
   } finally {
-    estadoEnCurso.value.delete(cargo.id)
+    const siguiente = new Set(estadoEnCurso.value)
+    siguiente.delete(cargo.id)
+    estadoEnCurso.value = siguiente
   }
 }
 
@@ -430,13 +492,6 @@ watch(filtroActivos, () => {
 })
 watch(mobile, () => { pagina.value = 1; cargarCargos() })
 
-function debounce(fn, ms) {
-  let timer
-  return (...args) => {
-    clearTimeout(timer)
-    timer = setTimeout(() => fn(...args), ms)
-  }
-}
 
 const onBuscar = debounce(() => {
   pagina.value = 1

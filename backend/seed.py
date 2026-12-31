@@ -22,7 +22,7 @@ import random
 import sys
 from datetime import date, datetime, time, timedelta
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from app.core.database import engine, Base
 from app.core.security import get_password_hash
@@ -249,7 +249,7 @@ INCIDENCIAS_CUADRO_DATA = [
 # Construccion de cuadros
 # ---------------------------------------------------------------------------
 
-def _construir_cuadros() -> list[dict]:
+def _construir_cuadros(cargos_por_nombre: dict[str, int]) -> list[dict]:
     """Cuadros base + ampliacion para tener una poblacion de tamano realista.
 
     Devuelve dicts listos para instanciar. Los primeros 14 conservan el
@@ -260,7 +260,9 @@ def _construir_cuadros() -> list[dict]:
 
     for nombre, apellidos, cargo, area, sexo, activo, sin_vie_dom, obs in CUADROS_BASE:
         definiciones.append({
-            'nombre': nombre, 'apellidos': apellidos, 'cargo': cargo, 'area': area,
+            'nombre': nombre, 'apellidos': apellidos,
+            'cargo_id': cargos_por_nombre[cargo.strip().lower()],
+            'cargo': cargo, 'area': area,
             'sexo': sexo, 'activo': activo, 'sin_guardia_vie_dom': sin_vie_dom,
             'observaciones': obs,
         })
@@ -277,10 +279,12 @@ def _construir_cuadros() -> list[dict]:
             while (nombre, apellidos) in usados:
                 apellidos = pick(APELLIDOS)
             usados.add((nombre, apellidos))
+            cargo = pick(CARGOS_CUADRO)
             definiciones.append({
                 'nombre': nombre,
                 'apellidos': apellidos,
-                'cargo': pick(CARGOS_CUADRO),
+                'cargo_id': cargos_por_nombre[cargo.strip().lower()],
+                'cargo': cargo,
                 'area': pick(AREAS),
                 'sexo': sexo,
                 'activo': activo,
@@ -319,16 +323,21 @@ async def seed():
         # --- Cargos ---
         cargos = []
         for nombre, desc in CARGOS_DATA:
-            cargo = Cargo(nombre=nombre, descripcion=desc, activo=True)
+            cargo = Cargo(nombre=nombre, descripcion=desc, activo=True, ambito='ambos')
+            db.add(cargo)
+            cargos.append(cargo)
+        for nombre in CARGOS_CUADRO:
+            cargo = Cargo(nombre=nombre, descripcion=None, activo=True, ambito='cuadro')
             db.add(cargo)
             cargos.append(cargo)
         await db.flush()
-        print(f'  {len(cargos)} cargos creados')
+        cargos_por_nombre = {c.nombre.strip().lower(): c.id for c in cargos}
+        print(f'  {len(cargos)} cargos creados ({len(CARGOS_CUADRO)} para cuadros)')
 
         # --- Cuadros ---
         cuadros = []
         usados_ci: set[str] = set()
-        for definicion in _construir_cuadros():
+        for definicion in _construir_cuadros(cargos_por_nombre):
             sexo = SexoEnum.masculino if definicion['sexo'] == 'masculino' else SexoEnum.femenino
             fecha_nac = random_date(date(1965, 1, 1), date(1995, 12, 31))
             while True:
@@ -340,6 +349,7 @@ async def seed():
                 nombre=definicion['nombre'],
                 apellidos=definicion['apellidos'],
                 ci=ci,
+                cargo_id=definicion['cargo_id'],
                 cargo=definicion['cargo'],
                 area=definicion['area'],
                 telefono=f'+53{random.randint(50000000, 59999999)}',
@@ -800,6 +810,20 @@ async def seed_cuadros_prueba():
         for c in result.scalars().all():
             usados_ci.add(c.ci)
 
+        cargo_test = (
+            await db.execute(
+                select(Cargo).where(
+                    func.lower(func.trim(Cargo.nombre)) == 'oficial de prueba'
+                )
+            )
+        ).scalar_one_or_none()
+        if not cargo_test:
+            cargo_test = Cargo(
+                nombre='Oficial de Prueba', descripcion=None, activo=True, ambito='cuadro'
+            )
+            db.add(cargo_test)
+            await db.flush()
+
         for i in range(30):
             while True:
                 ci = f'TEST-{random.randint(100000, 999999)}'
@@ -808,7 +832,7 @@ async def seed_cuadros_prueba():
                     break
             db.add(Cuadro(
                 nombre=f'TestM{i + 1}', apellidos=pick(APELLIDOS), ci=ci,
-                cargo='Oficial de Prueba', area='Pruebas',
+                cargo_id=cargo_test.id, cargo=cargo_test.nombre, area='Pruebas',
                 telefono=f'+53{random.randint(50000000, 59999999)}',
                 sexo=SexoEnum.masculino, activo=True, sin_guardia_vie_dom=False,
             ))
@@ -821,7 +845,7 @@ async def seed_cuadros_prueba():
                     break
             db.add(Cuadro(
                 nombre=f'TestF{i + 1}', apellidos=pick(APELLIDOS), ci=ci,
-                cargo='Oficial de Prueba', area='Pruebas',
+                cargo_id=cargo_test.id, cargo=cargo_test.nombre, area='Pruebas',
                 telefono=f'+53{random.randint(50000000, 59999999)}',
                 sexo=SexoEnum.femenino, activo=True, sin_guardia_vie_dom=False,
             ))

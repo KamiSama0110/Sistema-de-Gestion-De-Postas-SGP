@@ -1,7 +1,7 @@
 from datetime import date, datetime, timedelta
 
 from fastapi import HTTPException, status
-from sqlalchemy import and_, func, select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -20,6 +20,8 @@ from app.schemas.guardia import (
     NovedadCreate,
 )
 from app.services.posta_service import get_turno_by_id
+from app.utils.cierre import condicion_asp_sin_cerrar
+from app.utils.pagination import contar, paginar
 
 
 def strip_timezone(dt: datetime) -> datetime:
@@ -59,6 +61,11 @@ async def validar_conflictos_guardia(
     fecha: date,
     excluir_id: int | None = None,
 ) -> None:
+    # Serializa la validación por ASP en motores que soportan row lock.
+    bind = db.get_bind()
+    if bind is None or bind.dialect.name != "sqlite":
+        await db.execute(select(ASP.id).where(ASP.id == asp_id).with_for_update())
+
     exacta_query = select(Guardia.id).where(
         Guardia.asp_id == asp_id,
         Guardia.turno_posta_id == turno.id,
@@ -75,54 +82,35 @@ async def validar_conflictos_guardia(
         )
 
     inicio_nuevo, fin_nuevo = construir_intervalo_turno(fecha, turno)
-    query = (
-        select(Guardia)
-        .options(selectinload(Guardia.turno_posta))
-        .where(
-            and_(
+
+    # Un turno que cruza medianoche puede solaparse con guardias del día anterior
+    # o del siguiente, así que se comparan los tres días con intervalos reales.
+    for dia in (fecha - timedelta(days=1), fecha, fecha + timedelta(days=1)):
+        query = (
+            select(Guardia)
+            .options(selectinload(Guardia.turno_posta))
+            .where(
                 Guardia.asp_id == asp_id,
-                Guardia.fecha == fecha,
+                Guardia.fecha == dia,
                 Guardia.estado != EstadoGuardiaEnum.cancelada,
-                Guardia.turno_posta_id != turno.id,
             )
         )
-    )
-    if excluir_id is not None:
-        query = query.where(Guardia.id != excluir_id)
+        if dia == fecha:
+            query = query.where(Guardia.turno_posta_id != turno.id)
+        if excluir_id is not None:
+            query = query.where(Guardia.id != excluir_id)
 
-    result = await db.execute(query)
-    guardias_existentes = list(result.scalars().all())
-
-    dia_anterior = fecha - timedelta(days=1)
-    query_anterior = (
-        select(Guardia)
-        .options(selectinload(Guardia.turno_posta))
-        .where(
-            and_(
-                Guardia.asp_id == asp_id,
-                Guardia.fecha == dia_anterior,
-                Guardia.estado != EstadoGuardiaEnum.cancelada,
-                TurnoPosta.cruza_medianoche == True,
+        for guardia_existente in (await db.execute(query)).scalars().all():
+            if not guardia_existente.turno_posta:
+                continue
+            inicio_existente, fin_existente = construir_intervalo_turno(
+                guardia_existente.fecha, guardia_existente.turno_posta
             )
-        )
-    )
-    if excluir_id is not None:
-        query_anterior = query_anterior.where(Guardia.id != excluir_id)
-    result_anterior = await db.execute(query_anterior)
-    guardias_existentes.extend(result_anterior.scalars().all())
-
-    for guardia_existente in guardias_existentes:
-        turno_existente = guardia_existente.turno_posta
-        if not turno_existente:
-            continue
-        inicio_existente, fin_existente = construir_intervalo_turno(
-            guardia_existente.fecha, turno_existente
-        )
-        if inicio_nuevo < fin_existente and inicio_existente < fin_nuevo:
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail="El ASP ya tiene una guardia asignada que se solapa en ese horario",
-            )
+            if inicio_nuevo < fin_existente and inicio_existente < fin_nuevo:
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="El ASP ya tiene una guardia asignada que se solapa en ese horario",
+                )
 
 
 async def get_guardia_by_id(db: AsyncSession, guardia_id: int) -> Guardia:
@@ -151,10 +139,15 @@ async def listar_guardias(
     estado: EstadoGuardiaEnum | None = None,
     asp_id: int | None = None,
     posta_id: int | None = None,
+    sin_cerrar: bool = False,
 ) -> dict:
     query = select(Guardia).options(
         selectinload(Guardia.turno_posta),
     )
+    if posta_id or sin_cerrar:
+        query = query.join(TurnoPosta, TurnoPosta.id == Guardia.turno_posta_id)
+    if sin_cerrar:
+        query = query.where(condicion_asp_sin_cerrar())
     if fecha:
         query = query.where(Guardia.fecha == fecha)
     if estado:
@@ -162,13 +155,13 @@ async def listar_guardias(
     if asp_id:
         query = query.where(Guardia.asp_id == asp_id)
     if posta_id:
-        query = query.join(TurnoPosta).where(TurnoPosta.posta_id == posta_id)
+        query = query.where(TurnoPosta.posta_id == posta_id)
 
-    total_result = await db.execute(select(func.count()).select_from(query.subquery()))
-    total = total_result.scalar()
 
-    query = query.order_by(Guardia.fecha.desc(), Guardia.id.desc())
-    query = query.offset((page - 1) * size).limit(size)
+    total = await contar(db, query)
+    query = paginar(
+        query.order_by(Guardia.fecha.desc(), Guardia.id.desc()), page=page, size=size
+    )
     result = await db.execute(query)
     guardias = result.scalars().all()
 
@@ -234,18 +227,20 @@ async def crear_guardia(db: AsyncSession, datos: GuardiaCreate) -> Guardia:
         select(TurnoPosta).where(TurnoPosta.id == turno.id).with_for_update()
     )
 
+    # Todas las guardias ocupan cupo, incluidas canceladas y ausentes: son
+    # estados definitivos (quedan para reportes) y no liberan el puesto.
     count_q = select(func.count()).where(
         Guardia.turno_posta_id == turno.id,
         Guardia.fecha == datos.fecha,
-        Guardia.estado != EstadoGuardiaEnum.cancelada,
     )
     count_result = await db.execute(count_q)
     guardias_existentes = count_result.scalar() or 0
     if guardias_existentes >= turno.asp_requeridos:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"El turno ya tiene {guardias_existentes} guardias asignadas "
-            f"(máximo permitido: {turno.asp_requeridos})",
+            detail=f"El turno ya tiene {guardias_existentes} guardias ese día "
+            f"(máximo permitido: {turno.asp_requeridos}). "
+            "Las guardias canceladas o ausentes también ocupan cupo",
         )
 
     await validar_conflictos_guardia(db, datos.asp_id, turno, datos.fecha)
@@ -276,14 +271,15 @@ async def confirmar_llegada(
 
     hora_inicio_turno = guardia.turno_posta.hora_inicio
     fecha_inicio_dt = datetime.combine(guardia.fecha, hora_inicio_turno)
-    diferencia = abs((datos.hora_llegada - fecha_inicio_dt).total_seconds() / 3600)
+    hora_llegada = strip_timezone(datos.hora_llegada)
+    diferencia = abs((hora_llegada - fecha_inicio_dt).total_seconds() / 3600)
     if diferencia > 24:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="La hora de llegada no puede diferir más de 24 horas del inicio de la guardia",
         )
 
-    guardia.hora_inicio_real = strip_timezone(datos.hora_llegada)
+    guardia.hora_inicio_real = hora_llegada
     guardia.estado = EstadoGuardiaEnum.activa
     await db.commit()
     return await get_guardia_by_id(db, guardia_id)
@@ -319,11 +315,10 @@ async def listar_novedades(
 
     query = select(Novedad).where(Novedad.guardia_id == guardia_id)
 
-    total_q = select(func.count()).select_from(query.subquery())
-    total = (await db.execute(total_q)).scalar() or 0
 
+    total = await contar(db, query)
     result = await db.execute(
-        query.order_by(Novedad.fecha_hora.desc()).offset((page - 1) * size).limit(size)
+        paginar(query.order_by(Novedad.fecha_hora.desc()), page=page, size=size)
     )
     novedades = result.scalars().all()
     return {"total": total, "page": page, "size": size, "items": novedades}
@@ -385,9 +380,7 @@ async def marcar_ausente(
             detail=f"No se puede marcar ausente una guardia en estado {guardia.estado.value}",
         )
 
-    guardia.motivo_ausencia = (
-        datos.motivo_ausencia.strip() if datos.motivo_ausencia else None
-    )
+    guardia.motivo_ausencia = (datos.motivo_ausencia or "").strip() or None
     if datos.observaciones and datos.observaciones.strip():
         guardia.observaciones = datos.observaciones.strip()
     guardia.estado = EstadoGuardiaEnum.ausente
@@ -425,10 +418,10 @@ async def actualizar_guardia(
 ) -> Guardia:
     guardia = await get_guardia_by_id(db, guardia_id)
 
-    if guardia.estado in (EstadoGuardiaEnum.activa, EstadoGuardiaEnum.finalizada):
+    if guardia.estado != EstadoGuardiaEnum.planificada:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="No se puede modificar una guardia en estado activa o finalizada",
+            detail=f"No se puede modificar una guardia en estado {guardia.estado.value}",
         )
 
     update_data = datos.model_dump(exclude_unset=True)

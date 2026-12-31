@@ -139,7 +139,7 @@ const incidenciaEditando = ref(null)
 const permiteIncidencias = computed(() => {
   const g = props.guardia
   if (!g) return false
-  if (props.modo === 'cuadro') return puedeRegistrarIncidencia(g, auth.esAdmin.value)
+  if (props.modo === 'cuadro') return puedeRegistrarIncidencia(g, auth.esAdmin)
   return ['activa', 'finalizada'].includes(g.estado)
 })
 

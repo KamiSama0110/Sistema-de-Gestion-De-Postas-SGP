@@ -59,14 +59,14 @@ watch(() => props.items, lanzarAnimacion, { deep: true })
 
 <style scoped>
 .grafico-barras-label {
-  flex: 0 0 128px;
+  flex: 0 0 8rem;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .grafico-barras-valor {
-  flex: 0 0 56px;
+  flex: 0 0 3.5rem;
   text-align: right;
 }
 
@@ -80,7 +80,7 @@ watch(() => props.items, lanzarAnimacion, { deep: true })
 
 @media (max-width: 599px) {
   .grafico-barras-label {
-    flex-basis: 96px;
+    flex-basis: 6rem;
   }
 }
 

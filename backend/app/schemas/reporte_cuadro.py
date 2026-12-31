@@ -7,6 +7,15 @@ from app.models.enums import EstadoPlanGuardiaEnum
 from app.schemas.incidencia import IncidenciaResponse
 
 
+class GuardiaFueraDeSlot(BaseModel):
+    guardia_id: int
+    fecha: date
+    franja_id: int
+    franja_nombre: str
+    cuadro_nombre: str
+    estado: str
+
+
 class ReporteCumplimientoResponse(BaseModel):
     anio: int
     mes: int
@@ -23,6 +32,7 @@ class ReporteCumplimientoResponse(BaseModel):
     canceladas: int
     porcentaje_cumplimiento: Optional[float] = None
     porcentaje_cobertura: float
+    fuera_de_slot: list[GuardiaFueraDeSlot] = []
 
 
 class CuadroReporteItem(BaseModel):

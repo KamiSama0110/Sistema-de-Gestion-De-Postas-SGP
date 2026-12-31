@@ -87,7 +87,7 @@
           </div>
 
           <!-- Desktop: table -->
-          <v-table v-else-if="!cargando && planes.length > 0" key="table" density="comfortable">
+          <v-table v-else-if="!cargando && planes.length > 0" key="table" density="default">
             <thead>
               <tr>
                 <th class="text-body-1 font-weight-bold text-medium-emphasis">Mes</th>
@@ -183,7 +183,7 @@
               label="Mes *"
               :items="mesesItems"
               variant="outlined"
-              density="comfortable"
+              density="default"
               :error-messages="errores.mes"
               class="mb-1"
             />
@@ -192,7 +192,7 @@
               label="Año *"
               :items="aniosItems"
               variant="outlined"
-              density="comfortable"
+              density="default"
               :error-messages="errores.anio"
               class="mb-1"
             />

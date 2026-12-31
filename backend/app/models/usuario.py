@@ -1,5 +1,5 @@
 from datetime import datetime
-from sqlalchemy import String, Boolean, DateTime, ForeignKey, CheckConstraint
+from sqlalchemy import String, Boolean, DateTime, ForeignKey, CheckConstraint, Integer
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.sql import func
 from app.core.database import Base
@@ -24,5 +24,16 @@ class Usuario(Base):
     cuadro_id: Mapped[int | None] = mapped_column(ForeignKey("cuadro.id"), nullable=True, unique=True)
     creado_en: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
     ultimo_acceso: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    sesion_version: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0"
+    )
 
     cuadro = relationship("Cuadro", back_populates="usuario", foreign_keys=[cuadro_id])
+
+    def puede_autenticarse(self) -> bool:
+        """Un usuario solamente puede entrar si está activo y su cuadro también."""
+        if not self.activo:
+            return False
+        if self.rol == "cuadro":
+            return self.cuadro is not None and self.cuadro.activo
+        return True

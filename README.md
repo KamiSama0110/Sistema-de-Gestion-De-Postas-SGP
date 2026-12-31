@@ -304,7 +304,7 @@ El conjunto completo incluye:
 |---------|------------|-----|
 | `admin` | La definida en `ADMIN_PASSWORD` en `.env` (crear con `python crear_admin.py`) | admin |
 
-> El sistema solo crea al administrador. Las cuentas de cuadro se crean desde la aplicación (`POST /cuadros/{id}/cuenta`). En producción (`DEBUG=false`) no se permiten contraseñas de demostración para el administrador; en desarrollo (`DEBUG=true`) se permiten solo con advertencia.
+> `crear_admin.py` solo crea al administrador; el seed completo crea además las cuentas de prueba `cuadro1` a `cuadro4` con la contraseña `cuadro1234` (no lo uses en producción). En una instalación real, las cuentas de cuadro se crean desde la aplicación (`POST /cuadros/{id}/cuenta`). En producción (`DEBUG=false`) no se permiten contraseñas de demostración para el administrador; en desarrollo (`DEBUG=true`) se permiten solo con advertencia.
 
 ---
 
@@ -463,7 +463,7 @@ SGP/
 
 ## Pruebas
 
-**Backend (pytest + httpx, SQLite en memoria, sin depender de PostgreSQL):** 343 pruebas que cubren autenticación, roles (admin/cuadro), CRUD principales, planes/guardias, reportes, importación, auditoría, configuración y utilidades. La cobertura medida más reciente fue 73.66% (umbral mínimo en CI: 68%).
+**Backend (pytest + httpx, SQLite en memoria, sin depender de PostgreSQL):** 357 pruebas que cubren autenticación, roles (admin/cuadro), CRUD principales, planes/guardias, reportes, importación, auditoría, configuración y utilidades. La cobertura medida más reciente fue 74.52% (umbral mínimo en CI: 68%).
 
 ```bash
 cd backend
@@ -501,7 +501,7 @@ Capturas reales del sistema (con datos de prueba). Archivos en `docs/capturas/`.
 
 ## Estado del proyecto
 
-**Versión 1.0.0, en desarrollo activo.** La rama de trabajo actual es `feat/mejoras-sgp`.
+**Versión 1.0.0, en desarrollo activo.**
 
 ### Completado
 
@@ -510,7 +510,7 @@ Capturas reales del sistema (con datos de prueba). Archivos en `docs/capturas/`.
 - Panel principal unificado con alertas accionables y reglas de cálculo coherentes con los reportes.
 - Exportación de reportes a PDF y Excel.
 - Interfaz y mensajes de error del backend completamente en español.
-- Suite de 343 pruebas automáticas del backend (`pytest` sobre SQLite) y 14 del frontend (`vitest`).
+- Suite de 357 pruebas automáticas del backend (`pytest` sobre SQLite) y 14 del frontend (`vitest`).
 
 ### Limitaciones conocidas
 
